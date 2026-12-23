@@ -31,7 +31,7 @@ sotto il `claim`, in un blocco `capitolato`.
 
 Per scrivere la prima: [Cominciare](https://avit-io.github.io/capitolato/01-cominciare.html), da lobby
 boy a Palladio in sette passi. Il [sito](https://avit-io.github.io/capitolato/) ha anche le regole, come
-si traduce, e dove sta rispetto a user story e Gherkin. Il disegno è in [docs/design.org](docs/design.org).
+si traduce, dove sta rispetto a user story e Gherkin, e su quali principi regge. Il disegno è in [docs/design.org](docs/design.org).
 
 ## Provarlo
 

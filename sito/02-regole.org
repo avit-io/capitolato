@@ -102,6 +102,8 @@ test cade.
 - *Un verde vale come gli altri*: nessun albergo provato l'ha smentita.
 - *Un =Σ= senza niente davanti è un esempio*: il progetto dà una cosa, una sola.
 
+Si chiama skolemizzazione: perché regge, e che cosa costa, è fra [[file:05-principi.org][i principi]].
+
 Capita anche il contrario: un «per ogni» fra le condizioni, come «se *nessun* nome c'è, la
 scorta è vuota». Provarli tutti non si può. Il progetto dà un nome che c'è, se ce n'è uno:
 allora la legge di quella scorta non parla.

@@ -176,9 +176,12 @@ prova di un =Σ=.
 *Una «e» sono più prove.* Ogni parte si prova sui suoi casi, e si conta di quanti parla. Se
 fosse una prova sola, una condizione mai vera in una parte non si vedrebbe.
 
-Questa lettura è stata confrontata con la verità su tremila leggi a caso, in un mondo di due
-valori dove si può calcolare tutto: c'è un testimone che fa passare il test se e solo se la
-legge è vera.
+È la forma prenessa di una legge, skolemizzata: lo fa =capitolato--formula=, e la pagina
+[[file:../sito/05-principi.org][I principi]] dice perché regge e che cosa costa. Il passo che gira un «per ogni» supposto è di logica
+classica: *un test non è una prova di Pie*.
+
+=test/verita-test.el= la confronta con la verità, su leggi a caso in un mondo di due valori: c'è
+qualcosa da dare che fa passare il test se e solo se la legge è vera.
 
 Confrontare due valori di un tipo del modello si può, ma costa: il modello deve
 saper dire quando sono uguali. Per =Nome= è naturale. Per =Scorta= di solito no:
