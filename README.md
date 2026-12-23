@@ -49,6 +49,10 @@ Senza Nix servono Emacs e un clone di Bottega accanto a questo: `bin/capitolato 
 | `traduttori/` | dal JSON ai test: Go con rapid, Haskell con Hedgehog, Emacs Lisp con [Sinopia](https://github.com/avit-io/sinopia) |
 | `campione/` | una specifica, e in ogni linguaggio un programma giusto e cinque rotti apposta |
 | `sito/`, `docs/` | il sito, e il disegno |
+| `.agents/skills/capitolato/` | la skill per un agente: come propone i `claim`, e come scrive codice che li rispetta |
+
+Un altro repository prende la skill con [Taccuino](https://github.com/avit-io/taccuino):
+`from.capitolato = capitolato.lib.skills.capitolato;`.
 
 Un traduttore è del progetto che lo usa: quelli qui si prendono e si cambiano. Un progetto ne scrive uno
 in qualunque linguaggio, perché da questa parte c'è solo JSON.
