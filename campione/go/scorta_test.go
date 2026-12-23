@@ -12,7 +12,7 @@ import (
 // nostro dice che cosa vogliono dire, qui, le parole di scorta.capitolato.
 type nostro struct{}
 
-func (nostro) Vuota() *Magazzino { return &Magazzino{} }
+func (nostro) Nuova() *Magazzino { return &Magazzino{} }
 
 func (nostro) Quanto(m *Magazzino, c Codice) int { return m.Giacenza(c) }
 
@@ -45,7 +45,7 @@ func (nostro) CasoDopo() *rapid.Generator[int]     { return rapid.IntRange(0, 10
 
 func (n nostro) CasoScorta() *rapid.Generator[*Magazzino] {
 	return rapid.Custom(func(t *rapid.T) *Magazzino {
-		m := n.Vuota()
+		m := n.Nuova()
 		for range rapid.IntRange(0, 6).Draw(t, "movimenti") {
 			n.Metti(m, n.CasoNome().Draw(t, "nome"), n.CasoQuantità().Draw(t, "quantità"))
 		}
@@ -59,7 +59,7 @@ func (n nostro) CasoScorta() *rapid.Generator[*Magazzino] {
 type dimentica struct{ nostro }
 
 func (n dimentica) Metti(m *Magazzino, c Codice, q int) *Magazzino {
-	return n.nostro.Metti(n.Vuota(), c, q)
+	return n.nostro.Metti(n.Nuova(), c, q)
 }
 
 type nonToglie struct{ nostro }
@@ -68,7 +68,7 @@ func (nonToglie) Togli(m *Magazzino, c Codice) *Magazzino { return m }
 
 type toglieTutto struct{ nostro }
 
-func (n toglieTutto) Togli(*Magazzino, Codice) *Magazzino { return n.Vuota() }
+func (n toglieTutto) Togli(*Magazzino, Codice) *Magazzino { return n.Nuova() }
 
 type sostituisce struct{ nostro }
 

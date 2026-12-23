@@ -7,12 +7,9 @@
 
 (claim togliere-due-volte
   (Π ((scorta Scorta) (nome Nome))
-    (≡ (togli (togli scorta nome) nome)
-       (togli scorta nome))))
-
-(capita togliere-due-volte
-  (Π ((scorta Scorta) (nome Nome))
-    (≡ (pieno (togli scorta nome)) true)))
+    (→ (≡ (pieno (togli scorta nome)) true)
+       (≡ (togli (togli scorta nome) nome)
+          (togli scorta nome)))))
 
 (claim pieno-o-vuoto
   (Π ((scorta Scorta))

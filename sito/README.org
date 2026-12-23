@@ -52,6 +52,7 @@ falsificata. È meno, e vale anche per un programma in Go.
 
 * Le pagine
 
-1. [[file:01-scrivere.org][Scrivere una legge]]: sei regole, e ciò che una legge non può dire.
-2. [[file:02-tradurre.org][Tradurre]]: dal =claim= a un test in Go, Haskell o Emacs Lisp.
-3. [[file:03-dove-sta.org][Dove sta]]: rispetto a user story, Gherkin, e gli altri modi di dire che cosa si vuole.
+1. [[file:01-cominciare.org][Cominciare]]: la prima specifica, da una frase a un test che cade.
+2. [[file:02-regole.org][Le regole]]: sette, e ciò che una legge non può dire.
+3. [[file:03-tradurre.org][Tradurre]]: dal =claim= a un test in Go, Haskell o Emacs Lisp.
+4. [[file:04-dove-sta.org][Dove sta]]: rispetto a user story, Gherkin, e gli altri modi di dire che cosa si vuole.

@@ -51,9 +51,11 @@ done
 
 # Names that a language wants for itself, laws without types, values of the model compared: what is
 # written is at least a program.
-for spec in nomi uguali; do
+# And so is the specification of the guide, read out of its page.
+for file in test/nomi.capitolato test/uguali.capitolato sito/01-cominciare.org; do
+  spec="$(basename "${file%.*}")"
   there="$work/$spec"
-  tools/genera.sh "$there" "test/$spec.capitolato"
+  tools/genera.sh "$there" "$file"
   cp campione/go/go.mod "$there/go/"
   (cd "$there/go" && go mod edit -replace "pgregory.net/rapid=$RAPID" && go vet ./...)
   ghc -v0 -Wall -fno-code "$there/haskell/Leggi.hs"

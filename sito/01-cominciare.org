@@ -1,0 +1,188 @@
+#+title: Cominciare
+#+subtitle: Da lobby boy a Palladio, in sette passi
+#+nav: Cominciare
+
+Il lobby boy sa una cosa sola, ma la sa bene: che cosa deve succedere quando
+un cliente posa la chiave sul banco. Palladio disegna la villa. In mezzo ci
+sono sette passi, e il primo è una frase.
+
+Serve un quarto d'ora. L'esempio è un albergo.
+
+* 1. Di' che cosa deve succedere
+
+In italiano, come lo diresti a un collega al cambio turno:
+
+#+begin_quote
+Quando un cliente parte, la sua camera si libera. Le altre restano come sono.
+#+end_quote
+
+Se non ti viene in una o due frasi, non è ancora il momento di scrivere un
+=claim=: è il momento di parlarne con qualcuno.
+
+* 2. Trova le parole
+
+Rileggi la frase e cerca tre specie di parole.
+
+| Specie                 | Nella frase      | Come si scrive                                 |
+|------------------------+------------------+------------------------------------------------|
+| una *cosa*             | l'albergo, la camera | =(claim Camera Type)=                      |
+| ciò che *succede*      | si libera        | =(claim libera (→ Albergo Camera Albergo))=    |
+| ciò che si *chiede*    | è occupata?      | =(claim occupata (→ Albergo Camera Bool))=     |
+
+La freccia si legge da sinistra: =libera= prende un albergo e una camera, e
+l'ultimo è ciò che dà, cioè l'albergo dopo. =occupata= dà un sì o un no.
+
+=Type= vuol dire «è una cosa, e com'è fatta non mi riguarda». Una camera sarà un
+numero, un codice, un oggetto con la vista mare: lo decide chi scrive il
+programma.
+
+E il cliente? Nella frase c'è, ma per dire se una camera è libera non serve.
+Resta fuori.
+
+* 3. Scrivi il primo claim
+
+«La sua camera si libera»:
+
+#+begin_src racket
+(claim liberarla-la-libera
+  (Π ((albergo Albergo) (camera Camera))
+    (≡ (occupata (libera albergo camera) camera) false)))
+#+end_src
+
+Tre pezzi, dall'alto in basso:
+
+- il *nome* dice che cosa deve essere vero;
+- =Π= si legge «per ogni»: per ogni albergo e per ogni camera. È qui che nascono
+  =albergo= e =camera=, con il loro tipo accanto;
+- =≡= dice che due cose sono uguali: la risposta a «è occupata?», dopo averla
+  liberata, e «no».
+
+* 4. Di' di quale caso parli
+
+Il =claim= qui sopra è vero, e può non provare niente. Se le camere pescate per
+la prova fossero tutte già vuote, liberarle non cambierebbe nulla, e sarebbe tutto
+verde.
+
+Il caso che ti interessa è quello di una camera *occupata*. Allora dillo:
+
+#+begin_src racket
+(claim liberarla-la-libera
+  (Π ((albergo Albergo) (camera Camera))
+    (→ (≡ (occupata albergo camera) true)
+       (≡ (occupata (libera albergo camera) camera) false))))
+#+end_src
+
+Qui la freccia si legge «se… allora». Se la camera era occupata, allora dopo non
+lo è più. E se durante la prova una camera occupata non capita quasi mai, il
+test cade e lo dice.
+
+* 5. Fai il guastatore
+
+Ora leggi ciò che hai scritto con gli occhi di chi vuole fregarti. Quale
+programma sbagliato passerebbe?
+
+| Il programma                                         | Passa? | Che cosa manca                |
+|------------------------------------------------------+--------+-------------------------------|
+| non fa niente                                        | no     |                               |
+| libera *tutte* le camere                             | sì     | le altre restano occupate     |
+| sposta il cliente nella camera accanto               | sì     | nessuna si occupa da sola     |
+
+Ogni «sì» è un =claim= da scrivere. È il passo che conta di più, e un agente è
+bravissimo a farlo: chiedigli tre programmi sbagliati che le tue leggi
+lascerebbero passare.
+
+Alla fine la specifica è questa, tutta:
+
+#+begin_src capitolato
+(claim Albergo Type)
+(claim Camera Type)
+
+(claim libera   (→ Albergo Camera Albergo))
+(claim occupata (→ Albergo Camera Bool))
+
+(claim liberarla-la-libera
+  (Π ((albergo Albergo) (camera Camera))
+    (→ (≡ (occupata albergo camera) true)
+       (≡ (occupata (libera albergo camera) camera) false))))
+
+(claim le-altre-restano-occupate
+  (Π ((albergo Albergo) (camera Camera) (altra Camera))
+    (→ (¬ (≡ camera altra))
+       (≡ (occupata albergo altra) true)
+       (≡ (occupata (libera albergo camera) altra) true))))
+
+(claim nessuna-si-occupa-da-sola
+  (Π ((albergo Albergo) (camera Camera) (qualunque Camera))
+    (→ (≡ (occupata albergo qualunque) false)
+       (≡ (occupata (libera albergo camera) qualunque) false))))
+#+end_src
+
+=¬= si legge «non». Le condizioni possono essere più di una: l'ultima riga è ciò
+che deve valere, quelle prima dicono quando.
+
+* 6. Mettila al lavoro
+
+La specifica si controlla da sola, prima che ci sia un programma:
+
+#+begin_src sh
+capitolato albergo.capitolato
+#+end_src
+
+Se hai scritto =altre= dove volevi =altra=, risponde con la riga, la colonna e
+=unknown name: altre=.
+
+Poi un [[file:03-tradurre.org][traduttore]] ne fa dei test, e tu scrivi le poche righe che dicono che
+cosa vogliono dire =libera= e =occupata= nel tuo programma. In Go:
+
+#+begin_src go
+func (nostro) Libera(a Albergo, camera int) Albergo { … }
+
+func (nostro) Occupata(a Albergo, camera int) bool {
+	return a.ospiti[camera] != ""
+}
+
+func (nostro) CasoCamera() *rapid.Generator[int] {
+	return rapid.IntRange(1, 5)
+}
+#+end_src
+
+L'ultima dice da dove si pescano le camere per la prova. Con il programma che le
+libera tutte, il test risponde:
+
+#+begin_example
+--- FAIL: TestAlbergo/le-altre-restano-occupate
+    draw albergo: Albergo{ospiti:map[int]string{1:"Agatha"}}
+    draw camera: 2
+    draw altra: 1
+    f.Occupata(f.Libera(albergo, camera), altra) è false, e doveva essere true
+#+end_example
+
+Agatha era nella 1, si è liberata la 2, e Agatha è rimasta senza camera. Il nome
+del =claim= che cade dice già che cosa è andato storto.
+
+* 7. Togli
+
+Il lobby boy aggiunge, Palladio toglie. Rileggi la specifica dall'inizio, e a ogni
+riga fai una domanda:
+
+- *A ogni nome*: so da dove viene, senza cercarlo? Se no, legalo lì dove si legge.
+- *A ogni tipo*: ho detto com'è fatto senza che servisse? Se un numero di camera è
+  =Nat= e nessuna legge ci fa i conti, rimettilo =Type=.
+- *A ogni operazione*: se la tolgo, quale legge non si può più dire? Se nessuna,
+  toglila. Qui verrebbe spontaneo aggiungere =occupa=: nessuna legge ne parla.
+- *A ogni legge*: si capisce solo dal suo nome? Allora è il nome a dire la cosa, e
+  non la legge.
+
+L'ultima prova è a libro chiuso: falla leggere a chi non l'ha scritta, senza la
+frase del primo passo, e fatti dire che cosa deve succedere. Se te lo dice, hai
+finito.
+
+* E adesso
+
+- La specifica può stare *dentro il disegno del progetto*, in un file Org: la frase,
+  e sotto il =claim=, in un blocco =capitolato=. Il resto del file è per chi legge.
+  Questa pagina è fatta così, e la specifica del quinto passo si prova insieme al
+  resto del repository.
+- Chi scrive il programma, persona o agente, la riceve *prima* di cominciare, e non
+  la può cambiare.
+- Le [[file:02-regole.org][regole]] stanno in una pagina, con ciò che una legge non può dire.

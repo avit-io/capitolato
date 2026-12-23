@@ -3,16 +3,16 @@
 (claim Scorta Type)
 (claim Nome Type)
 
-(claim vuota    Scorta)
+(claim nuova    Scorta)
 (claim metti    (→ Scorta Nome Nat Scorta))
 (claim carica   (→ Scorta Nome Nat Scorta))
 (claim togli    (→ Scorta Nome Scorta))
 (claim quanto   (→ Scorta Nome Nat))
 (claim presente (→ Scorta Nome Bool))
 
-(claim vuota-è-zero
+(claim una-nuova-è-vuota
   (Π ((nome Nome))
-    (≡ (quanto vuota nome) 0)))
+    (≡ (quanto nuova nome) 0)))
 
 (claim messo-si-ritrova
   (Π ((scorta Scorta) (nome Nome) (quantità Nat))
@@ -21,36 +21,30 @@
 
 (claim tolto-è-zero
   (Π ((scorta Scorta) (nome Nome))
-    (≡ (quanto (togli scorta nome) nome)
-       0)))
-
-(capita tolto-è-zero
-  (Π ((scorta Scorta) (nome Nome))
-    (≡ (presente scorta nome) true)))
+    (→ (≡ (presente scorta nome) true)
+       (≡ (quanto (togli scorta nome) nome)
+          0))))
 
 (claim mettere-lascia-gli-altri
   (Π ((scorta Scorta) (nome Nome) (altro Nome) (quantità Nat))
     (→ (¬ (≡ nome altro))
+       (≡ (presente scorta altro) true)
        (≡ (quanto (metti scorta nome quantità) altro)
           (quanto scorta altro)))))
 
-(capita mettere-lascia-gli-altri
-  (Π ((scorta Scorta) (altro Nome))
-    (¬ (≡ (quanto scorta altro) 0))))
+(claim mettere-non-ne-porta-altri
+  (Π ((scorta Scorta) (nome Nome) (altro Nome) (quantità Nat))
+    (→ (¬ (≡ nome altro))
+       (≡ (presente scorta altro) false)
+       (≡ (presente (metti scorta nome quantità) altro)
+          false))))
 
 (claim togliere-lascia-gli-altri
   (Π ((scorta Scorta) (nome Nome) (altro Nome))
     (→ (¬ (≡ nome altro))
+       (≡ (presente scorta altro) true)
        (≡ (quanto (togli scorta nome) altro)
           (quanto scorta altro)))))
-
-(capita togliere-lascia-gli-altri
-  (Π ((scorta Scorta) (altro Nome))
-    (¬ (≡ (quanto scorta altro) 0))))
-
-(capita togliere-lascia-gli-altri
-  (Π ((scorta Scorta) (nome Nome))
-    (≡ (presente scorta nome) true)))
 
 ; Un lato somma, e legge la scorta di prima.
 (claim caricare-somma

@@ -17,7 +17,7 @@ type Magazzino = Map.Map String Int
 nostro :: Fornito Magazzino String
 nostro =
   Fornito
-    { vuota = Map.empty
+    { nuova = Map.empty
     , metti = \magazzino nome quantità -> Map.insert nome quantità magazzino
     , carica = \magazzino nome quantità -> Map.insertWith (+) nome quantità magazzino
     , togli = flip Map.delete

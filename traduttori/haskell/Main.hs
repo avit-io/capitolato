@@ -28,7 +28,6 @@ data Law = Law
   , forAlls :: [(String, String)]
   , conditions :: [Condition]
   , equal :: (Term, Term)
-  , happens :: [Condition]
   }
 
 data Condition = Same Term Term | Different Term Term
@@ -47,7 +46,7 @@ instance FromJSON Op where
 
 instance FromJSON Law where
   parseJSON = withObject "law" $ \o ->
-    Law <$> o .: "legge" <*> o .: "per-ogni" <*> o .: "se" <*> o .: "uguali" <*> o .: "deve-capitare"
+    Law <$> o .: "legge" <*> o .: "per-ogni" <*> o .: "se" <*> o .: "uguali"
 
 instance FromJSON Condition where
   parseJSON = withObject "condition" $ \o ->
@@ -74,9 +73,10 @@ main = do
   hSetEncoding stdout utf8
   Bytes.getContents >>= either die (putStr . module_ name) . eitherDecode
 
--- | How often what has to happen does, in a hundred.  Once in all may be by chance.
-enough :: Int
-enough = 5
+-- | How many cases Hedgehog discards before it gives up, for the hundred it tries: the conditions
+-- of a law have to hold once in twenty.  So a law is not green because nothing was tried.
+discards :: Int
+discards = 1900
 
 module_ :: String -> Spec -> String
 module_ name spec =
@@ -114,13 +114,10 @@ writeLaw :: Spec -> Law -> [String]
 writeLaw spec law =
   [ ""
   , variable (lawName law) <> " :: " <> context spec <> fornito spec <> " -> Property"
-  , variable (lawName law) <> " f = property $ do"
+  , variable (lawName law) <> " f = withDiscards " <> show discards <> " . property $ do"
   ]
     <> ["  " <> variable it <> " <- forAll (" <> caseOf spec (it, of_) <> " f)" | (it, of_) <- used law]
     <> ["  if " <> condition it <> " then pure () else discard" | it <- conditions law]
-    <> [ "  cover " <> show enough <> " " <> show' (condition it) <> " (" <> condition it <> ")"
-       | it <- happens law
-       ]
     <> ["  " <> term a <> " === " <> term b]
   where
     (a, b) = equal law
@@ -152,7 +149,7 @@ context spec = case concatMap has (types spec) of
     has it = ["Eq " <> variable it | it `elem` compared] <> ["Show " <> variable it]
     compared =
       concat
-        [ typeOf law (fst (equal law)) : [typeOf law (left it) | it <- conditions law <> happens law]
+        [ typeOf law (fst (equal law)) : [typeOf law (left it) | it <- conditions law]
         | law <- laws spec
         ]
     left = \case
@@ -183,7 +180,7 @@ caseOf spec (name, of_) = "caso" <> camel (if of_ `elem` types spec then of_ els
 used :: Law -> [(String, String)]
 used law = [it | it <- forAlls law, any (uses (fst it)) terms]
   where
-    terms = fst (equal law) : snd (equal law) : concatMap both (conditions law <> happens law)
+    terms = fst (equal law) : snd (equal law) : concatMap both (conditions law)
     both = \case
       Same a b -> [a, b]
       Different a b -> [a, b]
@@ -203,7 +200,7 @@ variable name
       [] -> []
     reserved =
       words "case class data default deriving do else foreign if import in infix infixl infixr"
-        <> words "instance let module newtype of then type where f prova property forAll cover discard not pure"
+        <> words "instance let module newtype of then type where f prova property withDiscards forAll discard not pure"
 
 camel :: String -> String
 camel = go True

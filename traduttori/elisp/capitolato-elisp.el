@@ -18,8 +18,8 @@
 (require 'seq)
 
 (defconst capitolato-elisp-enough 20
-  "How often what has to happen does: once in so many cases.
-Once in all may be by chance.")
+  "How often the conditions of a law have to hold: once in so many cases.
+So a law is not green because nothing was tried.")
 
 (defun capitolato-elisp--term (term)
   "TERM, data of a specification, as code."
@@ -71,8 +71,7 @@ Once in all may be by chance.")
   "The cases of LAW, (NAME TYPE), that it names again."
   (seq-filter (lambda (it)
                 (capitolato-elisp--uses-p (seq-elt it 0)
-                                          (vector (alist-get 'se law) (alist-get 'uguali law)
-                                                  (alist-get 'deve-capitare law))))
+                                          (vector (alist-get 'se law) (alist-get 'uguali law))))
               (alist-get 'per-ogni law)))
 
 (defun capitolato-elisp--case (spec binder)
@@ -92,8 +91,12 @@ One that is not in CODE begins with _."
              (if (capitolato-elisp--in-p name code) name (intern (format "_%s" name))))
            names))
 
+(defun capitolato-elisp--word (text)
+  "TEXT, that can be a title with spaces, as a part of the name of a test."
+  (string-trim (replace-regexp-in-string "[^[:alnum:]]+" "-" (downcase text)) "-" "-"))
+
 (defun capitolato-elisp--law (spec law)
-  "LAW of SPEC, as the text of the list (LAW SPEAKS-P SITUATIONS)."
+  "LAW of SPEC, as the text of the list (LAW SPEAKS-P)."
   (let* ((used (capitolato-elisp--used law))
          (names (seq-map (lambda (it) (capitolato-elisp--name (seq-elt it 0))) used))
          (conditions (seq-map (lambda (it) (capitolato-elisp--holds spec law it)) (alist-get 'se law)))
@@ -104,7 +107,8 @@ One that is not in CODE begins with _."
     (concat
      (format "   (list (sinopia-law '%s/%s\n                      \"Da %s.\"\n                      %S\n"
              ;; Two specifications can have a law with one name: a test has that of what it is in, too.
-             (or (alist-get 'sezione law) (file-name-sans-extension (alist-get 'specifica spec)))
+             (capitolato-elisp--word
+              (or (alist-get 'sezione law) (file-name-sans-extension (alist-get 'specifica spec))))
              (alist-get 'legge law) (alist-get 'specifica spec)
              (cons 'list (seq-map (lambda (it) (capitolato-elisp--case spec it)) used)))
      (format "                      (lambda %S\n" (capitolato-elisp--arguments names (list speaks holds)))
@@ -112,13 +116,7 @@ One that is not in CODE begins with _."
          (format "                        %S))\n" holds)
        (format "                        (or %S\n                            %S)))\n"
                (capitolato-elisp--not speaks) holds))
-     (format "         %s\n" (if (eq speaks t) "#'always" (funcall function speaks)))
-     (format "         (list%s))"
-             (string-join
-              (seq-map (lambda (it)
-                         (let ((code (capitolato-elisp--holds spec law it)))
-                           (format "\n          (cons \"%S\"\n                %s)" code (funcall function code))))
-                       (alist-get 'deve-capitare law)))))))
+     (format "         %s)" (if (eq speaks t) "#'always" (funcall function speaks))))))
 
 (defun capitolato-elisp--in-p (name code)
   "Whether the symbol NAME is in CODE."
@@ -145,42 +143,30 @@ One that is not in CODE begins with _."
 
 (cl-defun @NAME@ (&key @KEYS@)
   \"Le leggi di @SPEC@, per ciò che dà il progetto.
-Ognuna è una lista: la legge, se parla di un caso, e che cosa deve capitare.\"
+Ognuna è una lista: la legge, e se parla di un caso.\"
   (list
 @LAWS@))
 
-(defun @NAME@-rare (law speaks-p situations)
-  \"Ciò che di SITUATIONS capita in meno di un caso su @ENOUGH@.
-I casi sono quelli di LAW di cui la legge parla, secondo SPEAKS-P: se sono meno
-di uno su @ENOUGH@ anche loro, la legge non prova niente, e lo dice.\"
-  (let* ((tally (sinopia-law-tally
-                 law
-                 (lambda (&rest arguments)
-                   (cons 'all
-                         (and (apply speaks-p arguments)
-                              (cons 'case
-                                    (seq-keep (pcase-lambda (`(,words . ,happens-p))
-                                                (and (apply happens-p arguments) words))
-                                              situations)))))))
-         (often (lambda (class) (alist-get class tally 0 nil #'equal))))
-    (append (and (< (* @ENOUGH@ (funcall often 'case)) (funcall often 'all))
-                 '(\"la condizione della legge\"))
-            (seq-filter (lambda (words) (< (* @ENOUGH@ (funcall often words)) (funcall often 'case)))
-                        (seq-map #'car situations)))))
+(defun @NAME@-rare-p (law speaks-p)
+  \"Se LAW parla, secondo SPEAKS-P, di meno di un caso su @ENOUGH@.
+Allora non prova niente.\"
+  (let ((tally (sinopia-law-tally law (lambda (&rest arguments)
+                                        (if (apply speaks-p arguments) '(all case) '(all))))))
+    (< (* @ENOUGH@ (alist-get 'case tally 0)) (alist-get 'all tally 0))))
 
 (defun @NAME@-ert (laws)
-  \"Fa di LAWS, le leggi con le loro situazioni, dei test di ERT.\"
+  \"Fa di LAWS, ognuna con ciò di cui parla, dei test di ERT.\"
   (seq-do
-   (pcase-lambda (`(,law ,speaks-p ,situations))
-     (let ((name (intern (format \"%s-si-prova\" (sinopia-law-name law)))))
-       (sinopia-law-ert law)
-       (when (or situations (not (eq speaks-p #'always)))
+   (pcase-lambda (`(,law ,speaks-p))
+     (sinopia-law-ert law)
+     (unless (eq speaks-p #'always)
+       (let ((name (intern (format \"%s-si-prova\" (sinopia-law-name law)))))
          (ert-set-test
           name
           (make-ert-test
            :name name
-           :documentation \"I casi provano la legge: ciò che deve capitare capita.\"
-           :body (lambda () (should (equal (@NAME@-rare law speaks-p situations) nil))))))))
+           :documentation \"La condizione della legge è vera abbastanza spesso.\"
+           :body (lambda () (should-not (@NAME@-rare-p law speaks-p))))))))
    laws))
 
 (provide '@NAME@)

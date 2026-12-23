@@ -7,6 +7,9 @@
 // what it wants from a value before it gives it away, and where two would change the same value,
 // it asks the project for a copy.  For the same reason a value that operations make is often a
 // pointer, and == would say whether it is the same one: whether two are equal, it asks too.
+//
+// The cases for which the conditions of a law do not hold are skipped, and rapid fails if those
+// that are left are less than one in ten: a law is not green because nothing was tried.
 package main
 
 import (
@@ -38,11 +41,10 @@ type Op struct {
 }
 
 type Law struct {
-	Name    string      `json:"legge"`
-	ForAll  [][2]string `json:"per-ogni"`
-	If      []Condition `json:"se"`
-	Equal   [2]Term     `json:"uguali"`
-	Happens []Condition `json:"deve-capitare"`
+	Name   string      `json:"legge"`
+	ForAll [][2]string `json:"per-ogni"`
+	If     []Condition `json:"se"`
+	Equal  [2]Term     `json:"uguali"`
 }
 
 // Condition is one of the two.
@@ -58,10 +60,6 @@ type Term struct {
 	Op    string `json:"op"`
 	Of    []Term `json:"di"`
 }
-
-// enough says how often what has to happen does: once in so many cases.  Once in all is not
-// enough, for it may be by chance, and then the test is green one day and red the next.
-const enough = 20
 
 func main() {
 	pkg := flag.String("package", "leggi", "the package of what is written")
@@ -148,12 +146,6 @@ func (s Spec) writeLaw(p printer, l Law) {
 	}
 
 	p("\nfunc prova%s%s(t *testing.T, f Fornito%s) {", camel(l.Name), s.params(), brackets(s.Types))
-	if len(l.Happens) > 0 {
-		p("provati := 0")
-	}
-	for i := range l.Happens {
-		p("%s := 0", counter(l, i))
-	}
 	p("rapid.Check(t, func(t *rapid.T) {")
 	for _, v := range l.ForAll {
 		if l.uses(v[0]) {
@@ -161,13 +153,7 @@ func (s Spec) writeLaw(p printer, l Law) {
 		}
 	}
 	for _, c := range l.If {
-		p("if %s {\nt.Skip(\"la legge non ne parla\")\n}", w.condition(c, true))
-	}
-	if len(l.Happens) > 0 {
-		p("provati++")
-	}
-	for i, c := range l.Happens {
-		p("if %s {\n%s++\n}", w.condition(c, false), counter(l, i))
+		p("if %s {\nt.Skip(\"la legge non ne parla\")\n}", w.fails(c))
 	}
 	p("")
 
@@ -197,12 +183,7 @@ func (s Spec) writeLaw(p printer, l Law) {
 	}
 	p("if %s {", w.compare(sides[1], sides[0], then, first, true))
 	p("t.Fatalf(%s)", strings.Join(append([]string{quote(strings.Join(said, ", "))}, args...), ", "))
-	p("}\n})")
-	for i, c := range l.Happens {
-		p("if %s*%d < provati {\nt.Fatalf(%s, %s, provati)\n}", counter(l, i), enough,
-			quote("i casi non provano la legge: "+w.condition(c, false)+" è capitato %d volte su %d"), counter(l, i))
-	}
-	p("}")
+	p("}\n})\n}")
 }
 
 // quote is text as a string of Go, with the letters as they are.
@@ -261,7 +242,7 @@ func (s Spec) copied() []string {
 
 func (l Law) terms() []Term {
 	terms := l.Equal[:]
-	for _, c := range slices.Concat(l.If, l.Happens) {
+	for _, c := range l.If {
 		sides := c.sides()
 		terms = append(slices.Clone(terms), sides[0], sides[1])
 	}
@@ -311,10 +292,10 @@ func (w writer) term(t Term) string {
 	}
 }
 
-// condition says c, or that it does not hold.
-func (w writer) condition(c Condition, not bool) string {
+// fails says that c does not hold.
+func (w writer) fails(c Condition) string {
 	sides := c.sides()
-	return w.compare(w.term(sides[0]), w.term(sides[1]), sides[0], sides[1], not != (c.Different != nil))
+	return w.compare(w.term(sides[0]), w.term(sides[1]), sides[0], sides[1], c.Different == nil)
 }
 
 // compare says that a and b, written from x and y, are the same, or that they are not.
@@ -350,7 +331,7 @@ func (s Spec) made(t string) bool {
 func (s Spec) compared(t string) bool {
 	return slices.ContainsFunc(s.Laws, func(l Law) bool {
 		return s.typeOf(l, l.Equal[0]) == t ||
-			slices.ContainsFunc(slices.Concat(l.If, l.Happens), func(c Condition) bool { return s.typeOf(l, c.sides()[0]) == t })
+			slices.ContainsFunc(l.If, func(c Condition) bool { return s.typeOf(l, c.sides()[0]) == t })
 	})
 }
 
@@ -405,13 +386,6 @@ func caseOf(s Spec, v [2]string) string {
 	return "Caso" + camel(v[0])
 }
 
-func counter(l Law, i int) string {
-	if len(l.Happens) == 1 {
-		return "capitato"
-	}
-	return fmt.Sprintf("capitato%d", i+1)
-}
-
 // free is name, if no case of l has it already.
 func free(l Law, name string) string {
 	if slices.ContainsFunc(l.ForAll, func(v [2]string) bool { return variable(v[0]) == name }) {
@@ -435,8 +409,7 @@ func variable(name string) string {
 	runes := []rune(camel(name))
 	runes[0] = unicode.ToLower(runes[0])
 	word := string(runes)
-	if token.IsKeyword(word) || slices.Contains([]string{"t", "f", "rapid", "testing", "provati"}, word) ||
-		strings.HasPrefix(word, "capitato") {
+	if token.IsKeyword(word) || slices.Contains([]string{"t", "f", "rapid", "testing"}, word) {
 		return word + "_"
 	}
 	return word

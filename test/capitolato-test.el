@@ -38,14 +38,11 @@
     ("(claim l (Π ((quanto Nat)) (≡ quanto quanto)))"
      . "`quanto' is claimed already")
     ("(capita l (Π ((s Scorta) (n Nome)) (≡ (quanto s n) 1)))"
-     . "there is no law `l'")
-    ("(claim l (Π ((s Scorta) (n Nome)) (≡ (quanto s n) (quanto s n))))
-(capita l (Π ((s Scorta) (m Nome)) (≡ (quanto s m) 1)))"
-     . "`m' is not bound so by the law `l'")
+     . "it is (claim NAME TYPE)")
     ("(claim f (→ (→ Nat Nat) Nat))"
      . "an operation takes and gives types with a name")
     ("(define x 1)"
-     . "it is (claim NAME TYPE) or (capita LAW (Π ...))"))
+     . "it is (claim NAME TYPE)"))
   "Specifications with a mistake, and a part of what is said of it.")
 
 (ert-deftest capitolato-says-what-is-wrong ()
@@ -66,16 +63,13 @@
 
 (ert-deftest capitolato-gives-a-law-as-data ()
   (should (equal (capitolato-json
-                  (capitolato-read "(claim N Type) (claim q (→ N Nat)) (claim l (Π ((n N) (m N)) (→ (¬ (≡ n m)) (≡ (q n) (+ (q m) 1)))))
-(capita l (Π ((n N)) (≡ (q n) 2)))" "prova"))
+                  (capitolato-read "(claim N Type) (claim q (→ N Nat)) (claim l (Π ((n N) (m N)) (→ (¬ (≡ n m)) (≡ (q n) (+ (q m) 1)))))" "prova"))
                  (concat "{\"capitolato\":1,\"specifica\":\"prova\",\"tipi\":[\"N\"],"
                          "\"operazioni\":[{\"op\":\"q\",\"prende\":[\"N\"],\"dà\":\"Nat\"}],"
                          "\"leggi\":[{\"legge\":\"l\",\"per-ogni\":[[\"n\",\"N\"],[\"m\",\"N\"]],"
                          "\"se\":[{\"diversi\":[{\"nome\":\"n\"},{\"nome\":\"m\"}]}],"
                          "\"uguali\":[{\"op\":\"q\",\"di\":[{\"nome\":\"n\"}]},"
-                         "{\"op\":\"+\",\"di\":[{\"op\":\"q\",\"di\":[{\"nome\":\"m\"}]},{\"valore\":1}]}],"
-                         "\"deve-capitare\":[{\"uguali\":[{\"op\":\"q\",\"di\":[{\"nome\":\"n\"}]},"
-                         "{\"valore\":2}]}]}]}"))))
+                         "{\"op\":\"+\",\"di\":[{\"op\":\"q\",\"di\":[{\"nome\":\"m\"}]},{\"valore\":1}]}]}]}"))))
 
 (defconst capitolato-test-design
   "* Le parole
