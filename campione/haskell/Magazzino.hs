@@ -5,7 +5,7 @@ module Main (main) where
 
 import Control.Monad (unless)
 import qualified Data.Map.Strict as Map
-import Hedgehog (Gen, checkSequential)
+import Hedgehog (checkSequential)
 import qualified Hedgehog.Gen as Gen
 import qualified Hedgehog.Range as Range
 import Leggi
@@ -28,9 +28,13 @@ nostro =
     , casoQuantità = unaQuantità
     , casoPrima = unaQuantità
     , casoDopo = unaQuantità
+    , ogniNome = nomi
+    , -- Ogni scorta che si fa con quei nomi: di ognuno uno, o nessuno.
+      ogniScorta = [Map.fromList (concat scelte) | scelte <- traverse (\nome -> [[], [(nome, 1)]]) nomi]
     }
   where
-    unNome = Gen.element ["viti", "dadi", "chiodi"] :: Gen String
+    nomi = ["viti", "dadi", "chiodi"] :: [String]
+    unNome = Gen.element nomi
     unaQuantità = Gen.int (Range.linear 0 100)
 
 -- | Rotto apposta, in un modo che ha un nome: se passa lo stesso, è il traduttore a non andare.
@@ -41,6 +45,7 @@ rotto = \modo -> case modo of
   "toglie-tutto" -> nostro {togli = \_ _ -> Map.empty}
   "sostituisce" -> nostro {carica = metti nostro}
   "mai" -> nostro {presente = \_ _ -> False}
+  "sempre" -> nostro {presente = \_ _ -> True}
   _ -> nostro
 
 main :: IO ()

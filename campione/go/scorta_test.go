@@ -43,6 +43,21 @@ func (nostro) CasoQuantità() *rapid.Generator[int] { return rapid.IntRange(0, 1
 func (nostro) CasoPrima() *rapid.Generator[int]    { return rapid.IntRange(0, 100) }
 func (nostro) CasoDopo() *rapid.Generator[int]     { return rapid.IntRange(0, 100) }
 
+func (nostro) OgniNome() []Codice {
+	return []Codice{{Reparto: 1, Numero: 1}, {Reparto: 1, Numero: 2}, {Reparto: 2, Numero: 1}, {Reparto: 2, Numero: 2}}
+}
+
+// Ogni scorta che si fa con quei nomi: di ognuno uno, o nessuno.
+func (n nostro) OgniScorta() []*Magazzino {
+	scorte := []*Magazzino{n.Nuova()}
+	for _, nome := range n.OgniNome() {
+		for _, scorta := range slices.Clone(scorte) {
+			scorte = append(scorte, n.Carica(n.CopiaScorta(scorta), nome, 1))
+		}
+	}
+	return scorte
+}
+
 func (n nostro) CasoScorta() *rapid.Generator[*Magazzino] {
 	return rapid.Custom(func(t *rapid.T) *Magazzino {
 		m := n.Nuova()
@@ -78,6 +93,10 @@ type mai struct{ nostro }
 
 func (mai) Presente(*Magazzino, Codice) bool { return false }
 
+type sempre struct{ nostro }
+
+func (sempre) Presente(*Magazzino, Codice) bool { return true }
+
 func TestScorta(t *testing.T) {
 	switch os.Getenv("ROTTO") {
 	case "":
@@ -92,5 +111,7 @@ func TestScorta(t *testing.T) {
 		leggi.Prova(t, sostituisce{})
 	case "mai":
 		leggi.Prova(t, mai{})
+	case "sempre":
+		leggi.Prova(t, sempre{})
 	}
 }

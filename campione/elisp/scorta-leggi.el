@@ -16,7 +16,9 @@
                              (caso-scorta (error "Manca :caso-scorta"))
                              (caso-quantità (error "Manca :caso-quantità"))
                              (caso-prima (error "Manca :caso-prima"))
-                             (caso-dopo (error "Manca :caso-dopo")))
+                             (caso-dopo (error "Manca :caso-dopo"))
+                             (ogni-nome (error "Manca :ogni-nome"))
+                             (ogni-scorta (error "Manca :ogni-scorta")))
   "Le leggi di scorta.capitolato, per ciò che dà il progetto.
 Ognuna è una lista: la legge, e se parla di un caso."
   (list
@@ -86,7 +88,34 @@ Ognuna è una lista: la legge, e se parla di un caso."
                       (lambda (scorta nome quantità)
                         (or (equal quantità 0)
                             (funcall presente (funcall metti scorta nome quantità) nome))))
-         (lambda (_scorta _nome quantità) (not (equal quantità 0))))))
+         (lambda (_scorta _nome quantità) (not (equal quantità 0))))
+   (list (sinopia-law 'scorta/dopo-aver-messo-qualcosa-c-è
+                      "Da scorta.capitolato."
+                      (list caso-scorta caso-nome caso-quantità)
+                      (lambda (scorta nome quantità)
+                        (let ((mondo-Nome (append (list nome) ogni-nome)))
+                          (or (equal quantità 0) (seq-some (lambda (uno) (funcall presente (funcall metti scorta nome quantità) uno)) mondo-Nome)))))
+         (lambda (_scorta _nome quantità) (not (equal quantità 0))))
+   (list (sinopia-law 'scorta/non-sono-tutte-vuote
+                      "Da scorta.capitolato."
+                      (list)
+                      (lambda ()
+                        (let ((mondo-Scorta ogni-scorta) (mondo-Nome ogni-nome))
+                          (seq-some (lambda (una) (seq-some (lambda (uno) (funcall presente una uno)) mondo-Nome)) mondo-Scorta))))
+         #'always)
+   (list (sinopia-law 'scorta/in-una-nuova-non-c-è-niente
+                      "Da scorta.capitolato."
+                      (list caso-nome)
+                      (lambda (nome)
+                        (not (funcall presente (funcall nuova) nome))))
+         #'always)
+   (list (sinopia-law 'scorta/una-scorta-vuota-c-è
+                      "Da scorta.capitolato."
+                      (list)
+                      (lambda ()
+                        (let ((mondo-Scorta ogni-scorta) (mondo-Nome ogni-nome))
+                          (seq-some (lambda (vuota) (seq-every-p (lambda (nome) (not (funcall presente vuota nome))) mondo-Nome)) mondo-Scorta))))
+         #'always)))
 
 (defun scorta-leggi-rare-p (law speaks-p)
   "Se LAW parla, secondo SPEAKS-P, di meno di un caso su 20.

@@ -46,13 +46,19 @@ for language in go haskell elisp; do
   try $language toglie-tutto togliere-lascia-gli-altri
   try $language sostituisce  caricare-somma
   try $language mai          messo-è-presente
-  echo "$language: the right program passes, and the five broken ones do not"
+  # Where a law looks for something, and nothing that it could find is there.
+  try $language mai          dopo-aver-messo-qualcosa-c-è
+  try $language mai          non-sono-tutte-vuote
+  try $language sempre       in-una-nuova-non-c-è-niente
+  try $language sempre       una-scorta-vuota-c-è
+  echo "$language: the right program passes, and the six broken ones do not"
 done
 
-# Names that a language wants for itself, laws without types, values of the model compared: what is
-# written is at least a program.
-# And so is the specification of the guide, read out of its page.
-for file in test/nomi.capitolato test/uguali.capitolato sito/01-cominciare.org; do
+# Names that a language wants for itself, laws without types, values of the model compared, every
+# word that a law is said with: what is written is at least a program.
+# And so are the specifications of the site, read out of their pages.
+for file in test/nomi.capitolato test/uguali.capitolato test/parole.capitolato \
+  sito/01-cominciare.org sito/02-regole.org; do
   spec="$(basename "${file%.*}")"
   there="$work/$spec"
   tools/genera.sh "$there" "$file"

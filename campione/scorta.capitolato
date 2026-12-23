@@ -70,3 +70,28 @@
     (→ (¬ (≡ quantità 0))
        (≡ (presente (metti scorta nome quantità) nome)
           true))))
+
+; Da qui le leggi dicono anche che qualcosa c'è. Lo si cerca fra i valori che il modello elenca,
+; e fra i casi: qui il nome che c'è è quello appena messo.
+(claim dopo-aver-messo-qualcosa-c-è
+  (Π ((scorta Scorta) (nome Nome) (quantità Nat))
+    (→ (¬ (≡ quantità 0))
+       (Σ Nome (λ (uno)
+         (≡ (presente (metti scorta nome quantità) uno) true))))))
+
+; Nessun caso, e due cose che ci sono.
+(claim non-sono-tutte-vuote
+  (Σ Scorta (λ (una)
+    (Σ Nome (λ (uno)
+      (≡ (presente una uno) true))))))
+
+; Che non ce n'è nessuno si dice di ogni nome: la legge finisce con un «non».
+(claim in-una-nuova-non-c-è-niente
+  (¬ (Σ Nome (λ (nome)
+    (≡ (presente nuova nome) true)))))
+
+; Una cosa che c'è, e di lei qualcosa che vale per ogni nome.
+(claim una-scorta-vuota-c-è
+  (Σ Scorta (λ (vuota)
+    (Π ((nome Nome))
+      (≡ (presente vuota nome) false)))))

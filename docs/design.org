@@ -117,16 +117,26 @@ che conta di quella parola va detto con una legge sua.
 
 ** Che cosa può dire
 
-Una legge è un =Π=, zero o più condizioni, e un'uguaglianza. Le condizioni
-sono uguaglianze, o la loro negazione. Le parole che non sono del modello sono
+Una legge si dice con le parole che in Bottega dicono che cosa è vero: =Π=, =Σ=, =→=,
+=¬=, =×=, =Either= e =≡=, una dentro l'altra come serve. La più comune resta un =Π=,
+zero o più condizioni, e un'uguaglianza. Le parole che non sono del modello sono
 quelle che ogni linguaggio ha: i numeri, =true=, =false= e =+=, con i tipi =Nat= e
 =Bool=. Resta fuori ciò che dei casi non
 possono smentire:
 
-- =Σ=, «esiste»: non averlo trovato non vuol dire che non c'è;
 - l'uguaglianza fra due funzioni.
 
-Queste Bottega le accetta, perché per lui hanno senso. Le rifiuta
+*Il test ha la forma della legge*: a ogni parola un pezzo del test, annidati come nella
+legge. Il criterio è uno: se il progetto desse tutti i valori di ogni tipo, il test direbbe
+esattamente se la legge è vera. Così la struttura non aggiunge errori suoi, e quanto vale
+un verde dipende dai valori, che sono del progetto.
+
+Ciò che la legge dice di ogni caso all'inizio, e sotto quali condizioni, va al framework
+come sempre. Dove dentro dice «esiste» o «per ogni», si guarda nel mondo di quel tipo: i
+casi di quel tipo, e i valori che il progetto elenca. Un tipo ha un mondo solo in una
+legge, così ciò che si cerca due volte si cerca nello stesso posto.
+
+Questa Bottega la accetta, perché per lui ha senso. La rifiuta
 Capitolato, e dice perché.
 
 Confrontare due valori di un tipo del modello si può, ma costa: il modello deve
@@ -183,7 +193,10 @@ danno. Da lì il traduttore sa che cosa il progetto deve fornire.
 
 - Un nome, un'operazione e un valore si distinguono sempre: nessuno deve
   indovinare che cosa sia =altro=.
-- Porta la versione del formato: un traduttore rifiuta quella che non conosce.
+- Porta la versione del formato: un traduttore rifiuta quella che non conosce. È la più
+  bassa che basta a dire quelle leggi: una specifica fatta solo di =Π=, condizioni e
+  un'uguaglianza esce alla versione 1, uguale a prima. Con le altre parole è la 2, e ciò
+  che una legge dice è un albero: =esiste= e =vale=, =non=, =se= e =allora=, =e=, =o=.
 
 ** Il caso che conta
 
@@ -262,6 +275,11 @@ func (nostro) Metti(m *Magazzino, c Codice, q int) *Magazzino {
 *I casi si pescano dal modello.* Se il progetto ha già un modo di costruire un
 magazzino per i suoi test, =CasoScorta= è quello. Non se ne tiene un secondo.
 
+*Anche i valori fra cui si cerca.* Dove una legge dice «esiste» o «per ogni» all'interno,
+il file generato chiede una lista per tipo, =OgniNome() []Nome=. Chi fa il modello sa
+quali valori ci sono, e che il suo costruttore ne rispetta i vincoli: se li elenca tutti
+il test dice molto, se ne dà tre scelti per passare non dice niente.
+
 Se la specifica cresce e serve qualcosa di nuovo, il file del progetto non
 compila finché non lo fornisce.
 
@@ -320,7 +338,7 @@ repository: se sono diversi, fallisce.
 |---------------------------------------------------+------------------------|
 | controllo e intermedio                            | =lisp/capitolato.el=   |
 | traduttori: Go, Haskell, Emacs Lisp               | =traduttori/=          |
-| specifica campione, un programma giusto e cinque rotti per linguaggio | =campione/= |
+| specifica campione, un programma giusto e sei rotti per linguaggio | =campione/= |
 | la prova di tutto                                 | =tools/prova.sh=       |
 
 Il controllo usa alcune funzioni interne di Bottega, per dire gli errori alla riga

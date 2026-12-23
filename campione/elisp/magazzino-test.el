@@ -37,7 +37,8 @@
         (list "non-toglie" :togli (lambda (magazzino _) magazzino))
         (list "toglie-tutto" :togli (lambda (_ _) nil))
         (list "sostituisce" :carica #'magazzino-metti)
-        (list "mai" :presente #'ignore))
+        (list "mai" :presente #'ignore)
+        (list "sempre" :presente #'always))
   "Rotti apposta, uno alla volta.
 Se passano lo stesso, è il traduttore a non andare.")
 
@@ -55,7 +56,12 @@ Se passano lo stesso, è il traduttore a non andare.")
                       :caso-scorta magazzino-test-scorta
                       :caso-quantità (sinopia-gen-nat)
                       :caso-prima (sinopia-gen-nat)
-                      :caso-dopo (sinopia-gen-nat)))))
+                      :caso-dopo (sinopia-gen-nat)
+                      :ogni-nome '("viti" "dadi" "chiodi")
+                      :ogni-scorta '(nil
+                                     (("viti" . 1))
+                                     (("dadi" . 2) ("viti" . 1))
+                                     (("chiodi" . 3) ("dadi" . 2) ("viti" . 1)))))))
 
 (provide 'magazzino-test)
 ;;; magazzino-test.el ends here

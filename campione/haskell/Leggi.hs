@@ -6,6 +6,7 @@ module Leggi (Fornito (..), prova) where
 import Hedgehog
 
 -- | Lega le parole di scorta.capitolato al modello, e dal modello pesca i casi.
+-- Dove una legge cerca fra i valori di un tipo, sono quelli che il modello elenca: tutti, se può.
 data Fornito scorta nome = Fornito
   { nuova :: scorta
   , metti :: scorta -> nome -> Int -> scorta
@@ -18,6 +19,8 @@ data Fornito scorta nome = Fornito
   , casoQuantità :: Gen Int
   , casoPrima :: Gen Int
   , casoDopo :: Gen Int
+  , ogniNome :: [nome]
+  , ogniScorta :: [scorta]
   }
 
 -- | Ogni legge di scorta.capitolato.
@@ -35,6 +38,10 @@ prova f =
     , ("l-ordine-non-conta", lOrdineNonConta f)
     , ("assente-è-zero", assenteÈZero f)
     , ("messo-è-presente", messoÈPresente f)
+    , ("dopo-aver-messo-qualcosa-c-è", dopoAverMessoQualcosaCÈ f)
+    , ("non-sono-tutte-vuote", nonSonoTutteVuote f)
+    , ("in-una-nuova-non-c-è-niente", inUnaNuovaNonCÈNiente f)
+    , ("una-scorta-vuota-c-è", unaScortaVuotaCÈ f)
     ]
 
 unaNuovaÈVuota :: (Show scorta, Eq nome, Show nome) => Fornito scorta nome -> Property
@@ -116,3 +123,35 @@ messoÈPresente f = withDiscards 1900 . property $ do
   quantità <- forAll (casoQuantità f)
   if quantità /= 0 then pure () else discard
   presente f (metti f scorta nome quantità) nome === True
+
+dopoAverMessoQualcosaCÈ :: (Show scorta, Eq nome, Show nome) => Fornito scorta nome -> Property
+dopoAverMessoQualcosaCÈ f = withDiscards 1900 . property $ do
+  scorta <- forAll (casoScorta f)
+  nome <- forAll (casoNome f)
+  quantità <- forAll (casoQuantità f)
+  let mondo_Nome = [nome] <> ogniNome f
+  if quantità /= 0 then pure () else discard
+  case [uno | uno <- mondo_Nome, presente f (metti f scorta nome quantità) uno] of
+    [] -> failure
+    trovato : _ -> annotateShow trovato
+
+nonSonoTutteVuote :: (Show scorta, Eq nome, Show nome) => Fornito scorta nome -> Property
+nonSonoTutteVuote f = withTests 1 . withDiscards 1900 . property $ do
+  let mondo_Scorta = ogniScorta f
+  let mondo_Nome = ogniNome f
+  case [(una, uno) | una <- mondo_Scorta, uno <- mondo_Nome, presente f una uno] of
+    [] -> failure
+    trovato : _ -> collect trovato
+
+inUnaNuovaNonCÈNiente :: (Show scorta, Eq nome, Show nome) => Fornito scorta nome -> Property
+inUnaNuovaNonCÈNiente f = withDiscards 1900 . property $ do
+  nome <- forAll (casoNome f)
+  presente f (nuova f) nome /== True
+
+unaScortaVuotaCÈ :: (Show scorta, Eq nome, Show nome) => Fornito scorta nome -> Property
+unaScortaVuotaCÈ f = withTests 1 . withDiscards 1900 . property $ do
+  let mondo_Scorta = ogniScorta f
+  let mondo_Nome = ogniNome f
+  case [vuota | vuota <- mondo_Scorta, (all (\nome -> (not (presente f vuota nome))) mondo_Nome)] of
+    [] -> failure
+    trovato : _ -> collect trovato

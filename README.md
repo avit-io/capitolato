@@ -20,6 +20,7 @@ fa. Qui chi commissiona sei tu, e chi fa l'opera è sempre più spesso un agente
 ```
 
 - **Si legge**: ogni nome ha un `claim`, o lo lega un `Π` con il tipo accanto.
+- **Si dice con le parole di Bottega**: per ogni, esiste, se, non, e, o. Il test ha la forma della legge.
 - **Si controlla**: [Bottega](https://github.com/avit-io/bottega) dice se la legge ha senso, alla riga giusta.
 - **Si prova**: un traduttore ne fa test per il framework che usi già, e quelli cercano un caso che la
   smentisca. Non è una dimostrazione: è non essere riusciti a falsificarla.
@@ -47,7 +48,7 @@ Senza Nix servono Emacs e un clone di Bottega accanto a questo: `bin/capitolato 
 |---|---|
 | `lisp/` | legge una specifica, la fa controllare a Bottega, e la dà come JSON |
 | `traduttori/` | dal JSON ai test: Go con rapid, Haskell con Hedgehog, Emacs Lisp con [Sinopia](https://github.com/avit-io/sinopia) |
-| `campione/` | una specifica, e in ogni linguaggio un programma giusto e cinque rotti apposta |
+| `campione/` | una specifica, e in ogni linguaggio un programma giusto e sei rotti apposta |
 | `sito/`, `docs/` | il sito, e il disegno |
 | `.agents/skills/capitolato/` | la skill per un agente: come propone i `claim`, e come scrive codice che li rispetta |
 
