@@ -272,7 +272,9 @@ Una legge senza condizioni non può accorgersi di casi noiosi.
 La specifica può stare nel disegno del progetto: la frase, e sotto il =claim=, in un
 blocco =capitolato=. Il resto del file è per chi legge. Un errore ha la riga del disegno,
 e una legge porta il titolo sotto cui sta: chi scrive i test ne fa parte del nome, perché
-due sezioni possono avere una legge con lo stesso.
+due sezioni possono avere una legge con lo stesso. Porta anche la frase, =frase=: è il paragrafo
+subito sopra il blocco, e un test la può dire. Così la frase resta fuori dalla lingua dei =claim=,
+e non si scrive due volte.
 
 * Il traduttore
 

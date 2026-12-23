@@ -37,15 +37,20 @@ In Emacs Lisp, con [[https://avit-io.github.io/sinopia/][Sinopia]]:
 
 #+begin_src emacs-lisp
 (lambda (scorta nome altro quantità)
-  (or (equal nome altro)
-      (equal (funcall quanto (funcall metti scorta nome quantità) altro)
-             (funcall quanto scorta altro))))
+  (if (not (equal nome altro))
+      (equal (scorta-quanto (scorta-metti scorta nome quantità) altro)
+             (scorta-quanto scorta altro))
+    'beside))
 #+end_src
 
 Non sono tre copie. In Go =metti= può modificare la scorta che riceve, e allora il
 valore di prima si legge prima. Dove una legge la cambia due volte, il traduttore
 per Go chiede al progetto come se ne fa una copia; gli altri due non ne hanno
-bisogno.
+bisogno. In Emacs Lisp le parole sono funzioni con un prefisso, =beside= è il caso di cui la legge
+non parla, e un sì o no finisce in =-p=.
+
+*Il codice che esce si legge.* Quando una legge cade è lì che si va a guardare, e deve sembrare
+scritto da chi scrive il resto. Se non è così, il traduttore si cambia.
 
 * Due file, e nessuno tocca l'altro
 

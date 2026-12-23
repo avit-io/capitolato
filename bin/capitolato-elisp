@@ -1,0 +1,9 @@
+#!/bin/sh
+# capitolato-elisp FILE NAME PREFIX: le leggi di FILE come NAME.el, per Sinopia.
+# Le parole della specifica sono, nel progetto, funzioni che cominciano con PREFIX.
+set -eu
+here="$(cd "$(dirname "$0")/.." && pwd)"
+said="$(mktemp)"
+trap 'rm -f "$said"' EXIT
+"$here/bin/capitolato" "$1" > "$said"
+"${EMACS:-emacs}" --batch -Q -l "$here/traduttori/elisp/capitolato-elisp.el" -f capitolato-elisp-main "$2" "$3" < "$said"

@@ -19,7 +19,8 @@
 ;; A law that is (Π (BINDER ...) (→ CONDITION ... (≡ A B))) is as data what it has always been.
 ;;
 ;; It can also be in a design written in Org: then it is the blocks of source whose language is
-;; capitolato, and all the rest is for who reads.  A law is of the heading it is under.
+;; capitolato, and all the rest is for who reads.  A law is of the heading it is under, and the
+;; paragraph above its block is what it says in words.
 ;;
 ;; Bottega says whether they make sense.  It wants a define for each claim, so it is given each
 ;; law with the types and the operations bound by a Π around it.  The parts are those that were
@@ -90,6 +91,24 @@ KIND is `type', `operation' or `law'."
 
 ;;;; Whether it makes sense
 
+(defun capitolato--once (forms)
+  "FORMS, if each word is claimed once; or an error at the second.
+Laws are not looked at: two sections can have one with the same name."
+  (seq-reduce (pcase-lambda (names `(,_ ,name ,_ ,syntax))
+                (when (memq name names)
+                  (capitolato--fail syntax "`%s' is claimed already" name))
+                (cons name names))
+              (capitolato--of '(type operation) forms)
+              nil)
+  forms)
+
+(defun capitolato--in-turns (laws)
+  "LAWS in as many lists as it takes for no list to have two of one name."
+  (let* ((names (seq-map #'cadr laws))
+         (turns (seq-map-indexed (lambda (law k) (list (seq-count (lambda (it) (eq it (cadr law))) (seq-take names k)) law))
+                                 laws)))
+    (seq-map (lambda (group) (seq-map #'cadr (cdr group))) (seq-group-by #'car turns))))
+
 (defun capitolato--module (forms)
   "FORMS as a module of Bottega, where what is claimed is bound around each law."
   (let* ((given (capitolato--of '(type operation) forms))
@@ -111,7 +130,9 @@ KIND is `type', `operation' or `law'."
 
 (defun capitolato--sensible (forms)
   "FORMS, if Bottega understands every law; or its error."
-  (bottega-with-checked nil (capitolato--module forms) nil)
+  (let ((given (capitolato--of '(type operation) (capitolato--once forms))))
+    (seq-do (lambda (laws) (bottega-with-checked nil (capitolato--module (append given laws)) nil))
+            (capitolato--in-turns (capitolato--of '(law) forms))))
   forms)
 
 ;;;; What it says, as data
@@ -376,18 +397,17 @@ things are the same, and its conditions that they are, or that they are not."
     (`(op . "length") t)
     ((pred consp) (or (capitolato--lists-p (car data)) (capitolato--lists-p (cdr data))))))
 
-(defun capitolato--data (name forms heading-of)
+(defun capitolato--data (name forms above)
   "FORMS, those of the specification NAME, as data.
-HEADING-OF gives of the syntax of a law the heading it is under, or nil.
+ABOVE gives of the syntax of a law what is above it in a design: an alist.
 The version is the first that can say them: 1 if there are no lists, and every
 law is said as every law was at first; so who reads only those reads what it
 always read."
   (let* ((claimed (seq-map (lambda (form) (cons (cadr form) (length (car (capitolato--operation form)))))
                            (capitolato--of '(operation) forms)))
          (laws (seq-mapcat (lambda (law)
-                             (let ((heading (funcall heading-of (nth 3 law))))
-                               (seq-map (lambda (it) (append it (and heading `((sezione . ,heading)))))
-                                        (capitolato--laws claimed law))))
+                             (let ((above (funcall above (nth 3 law))))
+                               (seq-map (lambda (it) (append it above)) (capitolato--laws claimed law))))
                            (capitolato--of '(law) forms)))
          (operations (seq-map (lambda (form)
                                 (pcase-let ((`(,takes ,gives) (capitolato--operation form)))
@@ -395,6 +415,14 @@ always read."
                                     (prende . ,(vconcat takes))
                                     (dà . ,gives))))
                               (capitolato--of '(operation) forms))))
+    ;; A test has the name of its section and its own.
+    (seq-reduce (lambda (names form)
+                  (let ((name (list (alist-get 'sezione (funcall above (nth 3 form))) (cadr form))))
+                    (when (member name names)
+                      (capitolato--fail (nth 3 form) "`%s' is claimed already" (cadr form)))
+                    (cons name names)))
+                (capitolato--of '(law) forms)
+                nil)
     `((capitolato . ,(if (and (seq-every-p #'capitolato--plain-p laws)
                               (not (capitolato--lists-p (list operations laws))))
                          1 2))
@@ -406,37 +434,52 @@ always read."
 
 ;;;; A design in Org
 
+(defun capitolato--plain (lines)
+  "LINES of Org, a paragraph, as one text without its marks; nil if there are none."
+  (and lines
+       (replace-regexp-in-string "\\([=~*]\\)\\([^ =~*]\\|[^ =~*][^=~*]*[^ =~*]\\)\\1" "\\2"
+                                 (string-join (seq-map #'string-trim lines) " "))))
+
 (defun capitolato--org-lines (text)
-  "The lines of TEXT, an Org file, each (LINE HEADING): what is of a specification.
-LINE is empty where it is not in a block of capitolato, so that each line has
-the number it has in the file.  HEADING is the one it is under, or nil."
+  "The lines of TEXT, an Org file, as what is of a specification.
+Each is (LINE HEADING SENTENCE).  LINE is empty where it is not in a block of
+capitolato, so that each has the number it has in the file.  HEADING is the one
+it is under, and SENTENCE the paragraph right above its block; or nil."
   (pcase-let ((case-fold-search t)
               (`(,lines . ,_)
                (seq-reduce
-                (pcase-lambda (`(,lines ,heading ,in) line)
-                  (cond ((and in (string-match-p "\\`[ \t]*#\\+end_src" line))
-                         (list (cons (list "" heading) lines) heading nil))
-                        (in (list (cons (list line heading) lines) heading t))
-                        ((string-match "\\`\\*+ +\\(.*?\\) *\\'" line)
-                         (let ((heading (string-trim (match-string 1 line) "=" "=")))
-                           (list (cons (list "" heading) lines) heading nil)))
-                        (t (list (cons (list "" heading) lines) heading
-                                 (string-match-p "\\`[ \t]*#\\+begin_src +capitolato\\_>" line)))))
+                ;; ABOVE is a paragraph, its lines, and OPEN whether the next line can be of it.
+                (pcase-lambda (`(,lines ,heading ,in ,above ,open) line)
+                  (let ((outside (cons (list "" heading nil) lines)))
+                    (cond ((and in (string-match-p "\\`[ \t]*#\\+end_src" line)) (list outside heading nil nil nil))
+                          (in (list (cons (list line heading (capitolato--plain above)) lines) heading t above nil))
+                          ((string-match "\\`\\*+ +\\(.*?\\) *\\'" line)
+                           (let ((heading (string-trim (match-string 1 line) "=" "=")))
+                             (list (cons (list "" heading nil) lines) heading nil nil nil)))
+                          ((string-match-p "\\`[ \t]*#\\+begin_src +capitolato\\_>" line)
+                           (list outside heading t above nil))
+                          ((string-blank-p line) (list outside heading nil above nil))
+                          ;; A table, a list or a block is no sentence.
+                          ((string-match-p "\\`[ \t]*\\([|#]\\|[-+] \\|[0-9]+[.)] \\)" line)
+                           (list outside heading nil nil nil))
+                          (t (list outside heading nil (append (and open above) (list line)) t)))))
                 (split-string text "\n")
-                (list nil nil nil))))
+                (list nil nil nil nil nil))))
     (reverse lines)))
 
 (defun capitolato-read (text name)
   "The specification TEXT, whose file is NAME, as data; or an error.
 If NAME is of an Org file, it is what the blocks of capitolato in it say, and
-each law has its heading."
+each law has its heading and its sentence."
   (let* ((lines (and (string-suffix-p ".org" name) (capitolato--org-lines text)))
          (text (if lines (string-join (seq-map #'car lines) "\n") text)))
     (capitolato--data
      name
      (capitolato--sensible (seq-map #'capitolato--form (bottega-read-forms text name)))
      (lambda (syntax)
-       (nth 1 (nth (1- (aref (bottega--stx-loc syntax) 2)) lines))))))
+       (pcase (nth (1- (aref (bottega--stx-loc syntax) 2)) lines)
+         (`(,_ ,heading ,sentence)
+          (append (and heading `((sezione . ,heading))) (and sentence `((frase . ,sentence))))))))))
 
 (defun capitolato-json (data)
   "DATA, of a specification, as a text of JSON."

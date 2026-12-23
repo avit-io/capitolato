@@ -11,5 +11,5 @@ bin/capitolato "$spec" > "$to/scorta.json"
 ghc -v0 -outputdir _build/hs -o _build/capitolato-haskell traduttori/haskell/Main.hs
 _build/capitolato-go -package leggi < "$to/scorta.json" > "$to/go/leggi/scorta.go"
 _build/capitolato-haskell Leggi < "$to/scorta.json" > "$to/haskell/Leggi.hs"
-"$EMACS" --batch -Q -l traduttori/elisp/capitolato-elisp.el -f capitolato-elisp-main scorta-leggi \
+"$EMACS" --batch -Q -l traduttori/elisp/capitolato-elisp.el -f capitolato-elisp-main scorta-leggi scorta \
   < "$to/scorta.json" > "$to/elisp/scorta-leggi.el"
