@@ -9,6 +9,7 @@
 (claim togli    (→ Scorta Nome Scorta))
 (claim quanto   (→ Scorta Nome Nat))
 (claim presente (→ Scorta Nome Bool))
+(claim vuota    (→ Scorta Bool))
 
 (claim una-nuova-è-vuota
   (Π ((nome Nome))
@@ -71,27 +72,38 @@
        (≡ (presente (metti scorta nome quantità) nome)
           true))))
 
-; Da qui le leggi dicono anche che qualcosa c'è. Lo si cerca fra i valori che il modello elenca,
-; e fra i casi: qui il nome che c'è è quello appena messo.
-(claim dopo-aver-messo-qualcosa-c-è
-  (Π ((scorta Scorta) (nome Nome) (quantità Nat))
-    (→ (¬ (≡ quantità 0))
-       (Σ Nome (λ (uno)
-         (≡ (presente (metti scorta nome quantità) uno) true))))))
+; Da qui le leggi dicono anche che qualcosa c'è. Il test non lo cerca: lo dà il progetto, da ciò che
+; la legge ha già in mano, e il test lo prova.
+(claim se-non-è-vuota-qualcosa-c-è
+  (Π ((scorta Scorta))
+    (→ (≡ (vuota scorta) false)
+       (Σ Nome (λ (nome)
+         (≡ (presente scorta nome) true))))))
 
-; Nessun caso, e due cose che ci sono.
-(claim non-sono-tutte-vuote
-  (Σ Scorta (λ (una)
-    (Σ Nome (λ (uno)
-      (≡ (presente una uno) true))))))
+; Qui «per ogni» è una cosa che la legge suppone. Il progetto dà il nome per cui non è vera, se c'è.
+(claim se-niente-c-è-è-vuota
+  (Π ((scorta Scorta))
+    (→ (Π ((nome Nome)) (≡ (presente scorta nome) false))
+       (≡ (vuota scorta) true))))
 
-; Che non ce n'è nessuno si dice di ogni nome: la legge finisce con un «non».
+; Niente in mano, e una cosa che c'è: è un esempio.
+(claim una-con-due-cose
+  (Σ Scorta (λ (scorta)
+    (Σ Nome (λ (nome)
+      (Σ Nome (λ (altro)
+        (× (¬ (≡ nome altro))
+           (× (≡ (presente scorta nome) true)
+              (≡ (presente scorta altro) true))))))))))
+
+; Che non ce n'è nessuno è detto di ogni nome.
 (claim in-una-nuova-non-c-è-niente
   (¬ (Σ Nome (λ (nome)
     (≡ (presente nuova nome) true)))))
 
-; Una cosa che c'è, e di lei qualcosa che vale per ogni nome.
-(claim una-scorta-vuota-c-è
-  (Σ Scorta (λ (vuota)
-    (Π ((nome Nome))
-      (≡ (presente vuota nome) false)))))
+; Due cose in una legge: si provano una per volta, ognuna sui suoi casi.
+(claim togliere-toglie-solo-quello
+  (Π ((scorta Scorta) (nome Nome) (altro Nome))
+    (× (≡ (presente (togli scorta nome) nome) false)
+       (→ (¬ (≡ nome altro))
+          (≡ (presente scorta altro) true)
+          (≡ (presente (togli scorta nome) altro) true)))))

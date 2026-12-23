@@ -3,7 +3,6 @@
 package leggi
 
 import (
-	"slices"
 	"testing"
 
 	"pgregory.net/rapid"
@@ -18,6 +17,7 @@ type Fornito[Scorta any, Nome comparable] interface {
 	Togli(Scorta, Nome) Scorta
 	Quanto(Scorta, Nome) int
 	Presente(Scorta, Nome) bool
+	Vuota(Scorta) bool
 
 	CasoNome() *rapid.Generator[Nome]
 	CasoScorta() *rapid.Generator[Scorta]
@@ -25,10 +25,23 @@ type Fornito[Scorta any, Nome comparable] interface {
 	CasoPrima() *rapid.Generator[int]
 	CasoDopo() *rapid.Generator[int]
 
-	// Fra quali valori si cerca, dove una legge dice che ce n'è uno, o lo dice di ognuno.
-	// Chi fa il modello sa quali sono: più ne elenca, più il test dice.
-	OgniNome() []Nome
-	OgniScorta() []Scorta
+	// Ciò che una legge dice che c'è, lo dà il progetto. Il test non lo cerca: lo prova.
+	// Da qui non si cambia ciò che si riceve, e non lo si dà indietro: semmai una copia.
+
+	// «se-non-è-vuota-qualcosa-c-è» dice che c'è: nome.
+	NomeSeNonÈVuotaQualcosaCÈ(scorta Scorta) Nome
+
+	// «se-niente-c-è-è-vuota» suppone qualcosa di ogni nome: qui, uno di cui non è vero, se c'è.
+	NomeSeNienteCÈÈVuota(scorta Scorta) Nome
+
+	// «una-con-due-cose» dice che c'è: scorta.
+	ScortaUnaConDueCose() Scorta
+
+	// «una-con-due-cose» dice che c'è: nome.
+	NomeUnaConDueCose(scorta Scorta) Nome
+
+	// «una-con-due-cose» dice che c'è: altro.
+	AltroUnaConDueCose(scorta Scorta, nome Nome) Nome
 
 	// Uguale a quello che riceve; cambiare l'uno non cambia l'altro.
 	CopiaScorta(Scorta) Scorta
@@ -46,10 +59,14 @@ func Prova[Scorta any, Nome comparable](t *testing.T, f Fornito[Scorta, Nome]) {
 	t.Run("l-ordine-non-conta", func(t *testing.T) { provaLOrdineNonConta(t, f) })
 	t.Run("assente-è-zero", func(t *testing.T) { provaAssenteÈZero(t, f) })
 	t.Run("messo-è-presente", func(t *testing.T) { provaMessoÈPresente(t, f) })
-	t.Run("dopo-aver-messo-qualcosa-c-è", func(t *testing.T) { provaDopoAverMessoQualcosaCÈ(t, f) })
-	t.Run("non-sono-tutte-vuote", func(t *testing.T) { provaNonSonoTutteVuote(t, f) })
+	t.Run("se-non-è-vuota-qualcosa-c-è", func(t *testing.T) { provaSeNonÈVuotaQualcosaCÈ(t, f) })
+	t.Run("se-niente-c-è-è-vuota", func(t *testing.T) { provaSeNienteCÈÈVuota(t, f) })
+	t.Run("una-con-due-cose/1", func(t *testing.T) { provaUnaConDueCose1(t, f) })
+	t.Run("una-con-due-cose/2", func(t *testing.T) { provaUnaConDueCose2(t, f) })
+	t.Run("una-con-due-cose/3", func(t *testing.T) { provaUnaConDueCose3(t, f) })
 	t.Run("in-una-nuova-non-c-è-niente", func(t *testing.T) { provaInUnaNuovaNonCÈNiente(t, f) })
-	t.Run("una-scorta-vuota-c-è", func(t *testing.T) { provaUnaScortaVuotaCÈ(t, f) })
+	t.Run("togliere-toglie-solo-quello/1", func(t *testing.T) { provaTogliereToglieSoloQuello1(t, f) })
+	t.Run("togliere-toglie-solo-quello/2", func(t *testing.T) { provaTogliereToglieSoloQuello2(t, f) })
 }
 
 func provaUnaNuovaÈVuota[Scorta any, Nome comparable](t *testing.T, f Fornito[Scorta, Nome]) {
@@ -216,29 +233,79 @@ func provaMessoÈPresente[Scorta any, Nome comparable](t *testing.T, f Fornito[S
 	})
 }
 
-func provaDopoAverMessoQualcosaCÈ[Scorta any, Nome comparable](t *testing.T, f Fornito[Scorta, Nome]) {
+func provaSeNonÈVuotaQualcosaCÈ[Scorta any, Nome comparable](t *testing.T, f Fornito[Scorta, Nome]) {
 	rapid.Check(t, func(t *rapid.T) {
 		scorta := f.CasoScorta().Draw(t, "scorta")
-		nome := f.CasoNome().Draw(t, "nome")
-		quantità := f.CasoQuantità().Draw(t, "quantità")
-		mondoNome := slices.Concat([]Nome{nome}, f.OgniNome())
-		if quantità == 0 {
+		if f.Vuota(scorta) {
 			t.Skip("la legge non ne parla")
 		}
+		nome := f.NomeSeNonÈVuotaQualcosaCÈ(scorta)
+		t.Logf("nome, che dà il progetto: %v", nome)
 
-		if ogni(mondoNome, func(uno Nome) bool { return !f.Presente(f.Metti(f.CopiaScorta(scorta), nome, quantità), uno) }) {
-			t.Fatal("non vale: esiste uno tale che f.Presente(f.Metti(scorta, nome, quantità), uno) è true")
+		uno := f.Presente(scorta, nome)
+		if !uno {
+			t.Fatalf("f.Presente(scorta, nome) è %v, e doveva essere true", uno)
 		}
 	})
 }
 
-func provaNonSonoTutteVuote[Scorta any, Nome comparable](t *testing.T, f Fornito[Scorta, Nome]) {
+func provaSeNienteCÈÈVuota[Scorta any, Nome comparable](t *testing.T, f Fornito[Scorta, Nome]) {
 	rapid.Check(t, func(t *rapid.T) {
-		mondoScorta := f.OgniScorta()
-		mondoNome := f.OgniNome()
+		scorta := f.CasoScorta().Draw(t, "scorta")
+		nome := f.NomeSeNienteCÈÈVuota(scorta)
+		t.Logf("nome, che dà il progetto: %v", nome)
+		if f.Presente(scorta, nome) {
+			t.Skip("la legge non ne parla")
+		}
 
-		if ogni(mondoScorta, func(una Scorta) bool { return ogni(mondoNome, func(uno Nome) bool { return !f.Presente(una, uno) }) }) {
-			t.Fatal("non vale: esiste una tale che esiste uno tale che f.Presente(una, uno) è true")
+		uno := f.Vuota(scorta)
+		if !uno {
+			t.Fatalf("f.Vuota(scorta) è %v, e doveva essere true", uno)
+		}
+	})
+}
+
+func provaUnaConDueCose1[Scorta any, Nome comparable](t *testing.T, f Fornito[Scorta, Nome]) {
+	rapid.Check(t, func(t *rapid.T) {
+		scorta := f.ScortaUnaConDueCose()
+		t.Logf("scorta, che dà il progetto: %v", scorta)
+		nome := f.NomeUnaConDueCose(scorta)
+		t.Logf("nome, che dà il progetto: %v", nome)
+		altro := f.AltroUnaConDueCose(scorta, nome)
+		t.Logf("altro, che dà il progetto: %v", altro)
+
+		if altro == nome {
+			t.Fatalf("nome è %v, altro è %v, e non dovevano essere uguali", nome, altro)
+		}
+	})
+}
+
+func provaUnaConDueCose2[Scorta any, Nome comparable](t *testing.T, f Fornito[Scorta, Nome]) {
+	rapid.Check(t, func(t *rapid.T) {
+		scorta := f.ScortaUnaConDueCose()
+		t.Logf("scorta, che dà il progetto: %v", scorta)
+		nome := f.NomeUnaConDueCose(scorta)
+		t.Logf("nome, che dà il progetto: %v", nome)
+
+		uno := f.Presente(scorta, nome)
+		if !uno {
+			t.Fatalf("f.Presente(scorta, nome) è %v, e doveva essere true", uno)
+		}
+	})
+}
+
+func provaUnaConDueCose3[Scorta any, Nome comparable](t *testing.T, f Fornito[Scorta, Nome]) {
+	rapid.Check(t, func(t *rapid.T) {
+		scorta := f.ScortaUnaConDueCose()
+		t.Logf("scorta, che dà il progetto: %v", scorta)
+		nome := f.NomeUnaConDueCose(scorta)
+		t.Logf("nome, che dà il progetto: %v", nome)
+		altro := f.AltroUnaConDueCose(scorta, nome)
+		t.Logf("altro, che dà il progetto: %v", altro)
+
+		uno := f.Presente(scorta, altro)
+		if !uno {
+			t.Fatalf("f.Presente(scorta, altro) è %v, e doveva essere true", uno)
 		}
 	})
 }
@@ -254,23 +321,33 @@ func provaInUnaNuovaNonCÈNiente[Scorta any, Nome comparable](t *testing.T, f Fo
 	})
 }
 
-func provaUnaScortaVuotaCÈ[Scorta any, Nome comparable](t *testing.T, f Fornito[Scorta, Nome]) {
+func provaTogliereToglieSoloQuello1[Scorta any, Nome comparable](t *testing.T, f Fornito[Scorta, Nome]) {
 	rapid.Check(t, func(t *rapid.T) {
-		mondoScorta := f.OgniScorta()
-		mondoNome := f.OgniNome()
+		scorta := f.CasoScorta().Draw(t, "scorta")
+		nome := f.CasoNome().Draw(t, "nome")
 
-		if ogni(mondoScorta, func(vuota Scorta) bool {
-			return esiste(mondoNome, func(nome Nome) bool { return f.Presente(vuota, nome) })
-		}) {
-			t.Fatal("non vale: esiste vuota tale che per ogni nome, f.Presente(vuota, nome) è false")
+		dopo := f.Presente(f.Togli(scorta, nome), nome)
+		if dopo {
+			t.Fatalf("f.Presente(f.Togli(scorta, nome), nome) è %v, e doveva essere false", dopo)
 		}
 	})
 }
 
-// esiste dice se fra i valori ce n'è uno di cui vale ciò che si chiede.
-func esiste[T any](valori []T, vale func(T) bool) bool { return slices.ContainsFunc(valori, vale) }
+func provaTogliereToglieSoloQuello2[Scorta any, Nome comparable](t *testing.T, f Fornito[Scorta, Nome]) {
+	rapid.Check(t, func(t *rapid.T) {
+		scorta := f.CasoScorta().Draw(t, "scorta")
+		nome := f.CasoNome().Draw(t, "nome")
+		altro := f.CasoNome().Draw(t, "altro")
+		if nome == altro {
+			t.Skip("la legge non ne parla")
+		}
+		if !f.Presente(scorta, altro) {
+			t.Skip("la legge non ne parla")
+		}
 
-// ogni dice se di ogni valore vale ciò che si chiede.
-func ogni[T any](valori []T, vale func(T) bool) bool {
-	return !slices.ContainsFunc(valori, func(valore T) bool { return !vale(valore) })
+		dopo := f.Presente(f.Togli(scorta, nome), altro)
+		if !dopo {
+			t.Fatalf("f.Presente(f.Togli(scorta, nome), altro) è %v, e doveva essere true", dopo)
+		}
+	})
 }

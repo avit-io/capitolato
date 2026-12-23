@@ -18,6 +18,8 @@ func (nostro) Quanto(m *Magazzino, c Codice) int { return m.Giacenza(c) }
 
 func (nostro) Presente(m *Magazzino, c Codice) bool { return m.Giacenza(c) > 0 }
 
+func (n nostro) Vuota(m *Magazzino) bool { return len(n.nomi(m)) == 0 }
+
 func (nostro) Carica(m *Magazzino, c Codice, q int) *Magazzino {
 	m.Registra(Movimento{Cosa: c, Pezzi: q})
 	return m
@@ -33,6 +35,36 @@ func (nostro) CopiaScorta(m *Magazzino) *Magazzino {
 	return &Magazzino{registro: slices.Clone(m.registro)}
 }
 
+// nomi sono quelli che ci sono, nell'ordine in cui sono stati registrati.
+func (n nostro) nomi(m *Magazzino) []Codice {
+	var nomi []Codice
+	for _, movimento := range m.registro {
+		if c := movimento.Cosa; n.Presente(m, c) && !slices.Contains(nomi, c) {
+			nomi = append(nomi, c)
+		}
+	}
+	return nomi
+}
+
+// Da qui, ciò che le leggi dicono che c'è.
+
+func (n nostro) NomeSeNonÈVuotaQualcosaCÈ(m *Magazzino) Codice { return n.nomi(m)[0] }
+
+func (n nostro) NomeSeNienteCÈÈVuota(m *Magazzino) Codice {
+	if nomi := n.nomi(m); len(nomi) > 0 {
+		return nomi[0]
+	}
+	return Codice{Reparto: 1, Numero: 1}
+}
+
+func (n nostro) ScortaUnaConDueCose() *Magazzino {
+	return n.Carica(n.Carica(n.Nuova(), Codice{Reparto: 1, Numero: 1}, 3), Codice{Reparto: 2, Numero: 1}, 5)
+}
+
+func (n nostro) NomeUnaConDueCose(m *Magazzino) Codice { return n.nomi(m)[0] }
+
+func (n nostro) AltroUnaConDueCose(m *Magazzino, _ Codice) Codice { return n.nomi(m)[1] }
+
 func (nostro) CasoNome() *rapid.Generator[Codice] {
 	return rapid.Custom(func(t *rapid.T) Codice {
 		return Codice{Reparto: rapid.IntRange(1, 2).Draw(t, "reparto"), Numero: rapid.IntRange(1, 2).Draw(t, "numero")}
@@ -42,21 +74,6 @@ func (nostro) CasoNome() *rapid.Generator[Codice] {
 func (nostro) CasoQuantità() *rapid.Generator[int] { return rapid.IntRange(0, 100) }
 func (nostro) CasoPrima() *rapid.Generator[int]    { return rapid.IntRange(0, 100) }
 func (nostro) CasoDopo() *rapid.Generator[int]     { return rapid.IntRange(0, 100) }
-
-func (nostro) OgniNome() []Codice {
-	return []Codice{{Reparto: 1, Numero: 1}, {Reparto: 1, Numero: 2}, {Reparto: 2, Numero: 1}, {Reparto: 2, Numero: 2}}
-}
-
-// Ogni scorta che si fa con quei nomi: di ognuno uno, o nessuno.
-func (n nostro) OgniScorta() []*Magazzino {
-	scorte := []*Magazzino{n.Nuova()}
-	for _, nome := range n.OgniNome() {
-		for _, scorta := range slices.Clone(scorte) {
-			scorte = append(scorte, n.Carica(n.CopiaScorta(scorta), nome, 1))
-		}
-	}
-	return scorte
-}
 
 func (n nostro) CasoScorta() *rapid.Generator[*Magazzino] {
 	return rapid.Custom(func(t *rapid.T) *Magazzino {
@@ -97,6 +114,24 @@ type sempre struct{ nostro }
 
 func (sempre) Presente(*Magazzino, Codice) bool { return true }
 
+type maiVuota struct{ nostro }
+
+func (maiVuota) Vuota(*Magazzino) bool { return false }
+
+// Qui il programma è giusto, ed è rotto ciò che gli sta intorno.
+
+type nomeSbagliato struct{ nostro }
+
+func (nomeSbagliato) NomeSeNonÈVuotaQualcosaCÈ(*Magazzino) Codice {
+	return Codice{Reparto: 9, Numero: 9}
+}
+
+type casiPoveri struct{ nostro }
+
+func (n casiPoveri) CasoScorta() *rapid.Generator[*Magazzino] {
+	return rapid.Custom(func(*rapid.T) *Magazzino { return n.Nuova() })
+}
+
 func TestScorta(t *testing.T) {
 	switch os.Getenv("ROTTO") {
 	case "":
@@ -113,5 +148,11 @@ func TestScorta(t *testing.T) {
 		leggi.Prova(t, mai{})
 	case "sempre":
 		leggi.Prova(t, sempre{})
+	case "mai-vuota":
+		leggi.Prova(t, maiVuota{})
+	case "nome-sbagliato":
+		leggi.Prova(t, nomeSbagliato{})
+	case "casi-poveri":
+		leggi.Prova(t, casiPoveri{})
 	}
 }

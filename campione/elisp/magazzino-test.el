@@ -38,7 +38,11 @@
         (list "toglie-tutto" :togli (lambda (_ _) nil))
         (list "sostituisce" :carica #'magazzino-metti)
         (list "mai" :presente #'ignore)
-        (list "sempre" :presente #'always))
+        (list "sempre" :presente #'always)
+        (list "mai-vuota" :vuota #'ignore)
+        ;; Qui il programma è giusto, ed è rotto ciò che gli sta intorno.
+        (list "nome-sbagliato" :nome-se-non-è-vuota-qualcosa-c-è (lambda (_) "bulloni"))
+        (list "casi-poveri" :caso-scorta (sinopia-gen-element '(nil))))
   "Rotti apposta, uno alla volta.
 Se passano lo stesso, è il traduttore a non andare.")
 
@@ -52,16 +56,18 @@ Se passano lo stesso, è il traduttore a non andare.")
                       :togli #'magazzino-togli
                       :quanto #'magazzino-quanto
                       :presente (lambda (magazzino nome) (assoc nome magazzino))
+                      :vuota #'null
+                      ;; Ciò che le leggi dicono che c'è.
+                      :nome-se-non-è-vuota-qualcosa-c-è #'caar
+                      :nome-se-niente-c-è-è-vuota (lambda (magazzino) (or (caar magazzino) "viti"))
+                      :scorta-una-con-due-cose (lambda () '(("viti" . 3) ("dadi" . 5)))
+                      :nome-una-con-due-cose #'caar
+                      :altro-una-con-due-cose (lambda (magazzino _) (car (nth 1 magazzino)))
                       :caso-nome magazzino-test-nome
                       :caso-scorta magazzino-test-scorta
                       :caso-quantità (sinopia-gen-nat)
                       :caso-prima (sinopia-gen-nat)
-                      :caso-dopo (sinopia-gen-nat)
-                      :ogni-nome '("viti" "dadi" "chiodi")
-                      :ogni-scorta '(nil
-                                     (("viti" . 1))
-                                     (("dadi" . 2) ("viti" . 1))
-                                     (("chiodi" . 3) ("dadi" . 2) ("viti" . 1)))))))
+                      :caso-dopo (sinopia-gen-nat)))))
 
 (provide 'magazzino-test)
 ;;; magazzino-test.el ends here

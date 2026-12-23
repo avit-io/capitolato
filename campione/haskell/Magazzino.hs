@@ -5,7 +5,7 @@ module Main (main) where
 
 import Control.Monad (unless)
 import qualified Data.Map.Strict as Map
-import Hedgehog (checkSequential)
+import Hedgehog (Gen, checkSequential)
 import qualified Hedgehog.Gen as Gen
 import qualified Hedgehog.Range as Range
 import Leggi
@@ -23,18 +23,21 @@ nostro =
     , togli = flip Map.delete
     , quanto = \magazzino nome -> Map.findWithDefault 0 nome magazzino
     , presente = flip Map.member
+    , vuota = Map.null
     , casoNome = unNome
     , casoScorta = Gen.map (Range.linear 0 4) ((,) <$> unNome <*> unaQuantità)
     , casoQuantità = unaQuantità
     , casoPrima = unaQuantità
     , casoDopo = unaQuantità
-    , ogniNome = nomi
-    , -- Ogni scorta che si fa con quei nomi: di ognuno uno, o nessuno.
-      ogniScorta = [Map.fromList (concat scelte) | scelte <- traverse (\nome -> [[], [(nome, 1)]]) nomi]
+    , -- Ciò che le leggi dicono che c'è.
+      nomeSeNonÈVuotaQualcosaCÈ = fst . Map.findMin
+    , nomeSeNienteCÈÈVuota = maybe "viti" fst . Map.lookupMin
+    , scortaUnaConDueCose = Map.fromList [("viti", 3), ("dadi", 5)]
+    , nomeUnaConDueCose = fst . Map.findMin
+    , altroUnaConDueCose = \magazzino _ -> fst (Map.findMax magazzino)
     }
   where
-    nomi = ["viti", "dadi", "chiodi"] :: [String]
-    unNome = Gen.element nomi
+    unNome = Gen.element ["viti", "dadi", "chiodi"] :: Gen String
     unaQuantità = Gen.int (Range.linear 0 100)
 
 -- | Rotto apposta, in un modo che ha un nome: se passa lo stesso, è il traduttore a non andare.
@@ -46,6 +49,10 @@ rotto = \modo -> case modo of
   "sostituisce" -> nostro {carica = metti nostro}
   "mai" -> nostro {presente = \_ _ -> False}
   "sempre" -> nostro {presente = \_ _ -> True}
+  "mai-vuota" -> nostro {vuota = const False}
+  -- Qui il programma è giusto, ed è rotto ciò che gli sta intorno.
+  "nome-sbagliato" -> nostro {nomeSeNonÈVuotaQualcosaCÈ = const "bulloni"}
+  "casi-poveri" -> nostro {casoScorta = pure Map.empty}
   _ -> nostro
 
 main :: IO ()

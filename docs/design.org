@@ -106,8 +106,8 @@ che conta di quella parola va detto con una legge sua.
 
 ** Come si scrive
 
-1. *Niente variabili libere.* Ogni nome ha un =claim=, o lo lega un =Π= con
-   il tipo accanto.
+1. *Niente variabili libere.* Ogni nome ha un =claim=, o lo lega un =Π= o un =Σ= con
+   il tipo accanto. In una legge lo stesso nome si lega una volta sola.
 2. *I nomi sono parole*, non lettere.
 3. *Si omette solo ciò che si ricava da un =claim=*: il tipo di =≡=, che lo
    decide ciò che si confronta.
@@ -118,26 +118,47 @@ che conta di quella parola va detto con una legge sua.
 ** Che cosa può dire
 
 Una legge si dice con le parole che in Bottega dicono che cosa è vero: =Π=, =Σ=, =→=,
-=¬=, =×=, =Either= e =≡=, una dentro l'altra come serve. La più comune resta un =Π=,
-zero o più condizioni, e un'uguaglianza. Le parole che non sono del modello sono
+=¬=, =×=, =Either= e =≡=, una dentro l'altra come serve. La più comune resta un =Π=, zero
+o più condizioni, e un'uguaglianza. Le parole che non sono del modello sono
 quelle che ogni linguaggio ha: i numeri, =true=, =false= e =+=, con i tipi =Nat= e
-=Bool=. Resta fuori ciò che dei casi non
-possono smentire:
+=Bool=.
 
-- l'uguaglianza fra due funzioni.
+Non ci sono ancora =List=, =Maybe=, le relazioni =(→ Scorta Nome Type)=, e =So=. Bottega le
+accetta, perché per lui hanno senso: le rifiuta Capitolato, e dice dove. L'uguaglianza fra
+due funzioni si dice dei loro risultati.
 
-*Il test ha la forma della legge*: a ogni parola un pezzo del test, annidati come nella
-legge. Il criterio è uno: se il progetto desse tutti i valori di ogni tipo, il test direbbe
-esattamente se la legge è vera. Così la struttura non aggiunge errori suoi, e quanto vale
-un verde dipende dai valori, che sono del progetto.
+** Chi sceglie un nome
 
-Ciò che la legge dice di ogni caso all'inizio, e sotto quali condizioni, va al framework
-come sempre. Dove dentro dice «esiste» o «per ogni», si guarda nel mondo di quel tipo: i
-casi di quel tipo, e i valori che il progetto elenca. Un tipo ha un mondo solo in una
-legge, così ciò che si cerca due volte si cerca nello stesso posto.
+Una legge *promette* ciò che dice, e *suppone* le condizioni di una freccia; sotto un =¬= è
+il contrario. Da qui si sa chi sceglie ogni nome che lega:
 
-Questa Bottega la accetta, perché per lui ha senso. La rifiuta
-Capitolato, e dice perché.
+|             | promesso                          | supposto                                       |
+|-------------+-----------------------------------+------------------------------------------------|
+| «per ogni»  | un caso: lo pesca il framework    | lo dà il progetto: uno per cui non è vero, se c'è |
+| «esiste»    | lo dà il progetto: è il testimone | un caso: lo pesca il framework                 |
+
+*Il test non cerca.* Cercare in un insieme infinito non finisce, e in una lista scelta prima
+dà torto a un programma giusto: la camera libera dipende da quale albergo. Il progetto dà una
+funzione, da ciò che la legge ha già in mano a ciò che dice che c'è. È quello che in Pie è la
+prova di un =Σ=.
+
+- *Che cosa si falsifica.* «Esiste» da solo non si può smentire. «Per ogni albergo, la camera
+  che dà questa funzione è libera» sì, e basta un albergo. Un rosso vuol dire che non va la
+  funzione, o il programma: non che la camera non c'era.
+- *Il testimone non aiuta un programma rotto.* Ciò che dà si prova, su ogni caso. Può far
+  cadere un programma giusto, se è sbagliato; non può farne passare uno che su quel caso
+  sbaglia.
+- *Vede solo ciò che gli sta intorno.* In «c'è una scorta tale che per ogni nome…» non sa quale
+  nome verrà. E si chiede solo dopo le condizioni che non lo nominano, cioè per i casi di cui
+  la legge parla.
+- *Senza niente in mano è un esempio*: =(Σ Scorta …)= chiede una scorta, una sola.
+
+*Una «e» sono più prove.* Ogni parte si prova sui suoi casi, e si conta di quanti parla. Se
+fosse una prova sola, una condizione mai vera in una parte non si vedrebbe.
+
+Questa lettura è stata confrontata con la verità su tremila leggi a caso, in un mondo di due
+valori dove si può calcolare tutto: c'è un testimone che fa passare il test se e solo se la
+legge è vera.
 
 Confrontare due valori di un tipo del modello si può, ma costa: il modello deve
 saper dire quando sono uguali. Per =Nome= è naturale. Per =Scorta= di solito no:
@@ -193,10 +214,14 @@ danno. Da lì il traduttore sa che cosa il progetto deve fornire.
 
 - Un nome, un'operazione e un valore si distinguono sempre: nessuno deve
   indovinare che cosa sia =altro=.
-- Porta la versione del formato: un traduttore rifiuta quella che non conosce. È la più
-  bassa che basta a dire quelle leggi: una specifica fatta solo di =Π=, condizioni e
-  un'uguaglianza esce alla versione 1, uguale a prima. Con le altre parole è la 2, e ciò
-  che una legge dice è un albero: =esiste= e =vale=, =non=, =se= e =allora=, =e=, =o=.
+- Porta la versione del formato: un traduttore rifiuta quella che non conosce. È la più bassa
+  che basta: una specifica di soli =Π=, condizioni e un'uguaglianza è alla versione 1. Con le
+  altre parole è la 2, che aggiunge:
+  - =dati=, ciò che dà il progetto. ={"dato": "camera", "tipo": "Camera", "smentisce": false,
+    "da": ["albergo"], "dopo": 1}= si chiede da =albergo=, dopo la prima condizione;
+  - =parte=, il numero, se una legge sono più prove;
+  - =non=, =e=, =o=, =vero=, e =se= con =allora=, dove si dice qualcosa. Lì dentro nessun nome si
+    lega più: un traduttore pesca, chiede, e confronta.
 
 ** Il caso che conta
 
@@ -275,10 +300,9 @@ func (nostro) Metti(m *Magazzino, c Codice, q int) *Magazzino {
 *I casi si pescano dal modello.* Se il progetto ha già un modo di costruire un
 magazzino per i suoi test, =CasoScorta= è quello. Non se ne tiene un secondo.
 
-*Anche i valori fra cui si cerca.* Dove una legge dice «esiste» o «per ogni» all'interno,
-il file generato chiede una lista per tipo, =OgniNome() []Nome=. Chi fa il modello sa
-quali valori ci sono, e che il suo costruttore ne rispetta i vincoli: se li elenca tutti
-il test dice molto, se ne dà tre scelti per passare non dice niente.
+*Ciò che una legge dice che c'è* è una funzione con il nome della cosa e quello della legge,
+=CameraSeNonÈAlCompletoCÈPosto(albergo Albergo) Camera=. Il file generato dice che cosa deve
+dare.
 
 Se la specifica cresce e serve qualcosa di nuovo, il file del progetto non
 compila finché non lo fornisce.
@@ -301,7 +325,7 @@ repository: se sono diversi, fallisce.
 
 | Da                    | Si prende                                                                        | Si lascia                                   |
 |-----------------------+----------------------------------------------------------------------------------+---------------------------------------------|
-| Pie                   | il =claim= come forma della legge, il =Π= che lega ogni nome                     | la prova                                    |
+| Pie                   | il =claim= come forma della legge, il =Π= che lega ogni nome, il testimone di un =Σ= | il resto della prova                        |
 | Bottega               | il lettore, il controllo dei tipi, =≡=, =¬=, =Nat=, i messaggi d'errore | le prove, il codice Emacs Lisp che ne esce  |
 | Sinopia               | per *costruire* Capitolato: =sinopia-codec= per il JSON, con la legge di andata e ritorno, e uno script che è un piano | i suoi generatori, che servono solo a un traduttore per Emacs Lisp |
 | =sinopia-law-tally=   | l'idea di contare i casi di cui una legge parla                                  |                                             |
@@ -317,8 +341,9 @@ repository: se sono diversi, fallisce.
 - *Il caso che conta lo sceglie una persona.* Se ne dimentica uno, nessuno lo dice.
 - *La fornitura può mentire.* È lei a dire che cosa vuol dire =quanto= nel
   modello: è corta apposta, e la rilegge una persona.
-- Una specifica ha un solo programma sotto: niente concorrenza, tempi, o
-  effetti sul mondo.
+- Di effetti, ordine e tempi si parla solo se il modello li ha come valori, con parole sue.
+  Di concorrenza no.
+- Se si sa che una cosa c'è, e non la si sa calcolare, quella legge non si prova.
 - Le funzioni di Bottega che servono sono pensate per i suoi moduli: se
   cambiano, Capitolato si rompe. Si fissa la revisione.
 
@@ -331,6 +356,10 @@ repository: se sono diversi, fallisce.
    dieci. Forse la dice l'intermedio.
 3. *L'uguaglianza in Emacs Lisp.* È sempre =equal=, che non vede le proprietà di un testo.
    In Go, dove serve, la dà il progetto.
+4. *Le altre parole di Bottega*: =List= per prima, perché l'ordine di ciò che succede è una
+   lista.
+5. *Il testimone in Emacs Lisp.* Quando una legge cade, Go e Haskell lo mostrano; Sinopia
+   mostra solo i casi.
 
 * A che punto è
 
@@ -338,7 +367,7 @@ repository: se sono diversi, fallisce.
 |---------------------------------------------------+------------------------|
 | controllo e intermedio                            | =lisp/capitolato.el=   |
 | traduttori: Go, Haskell, Emacs Lisp               | =traduttori/=          |
-| specifica campione, un programma giusto e sei rotti per linguaggio | =campione/= |
+| specifica campione, un programma giusto e altri rotti apposta, per linguaggio | =campione/= |
 | la prova di tutto                                 | =tools/prova.sh=       |
 
 Il controllo usa alcune funzioni interne di Bottega, per dire gli errori alla riga
