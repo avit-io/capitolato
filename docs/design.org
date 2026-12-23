@@ -181,7 +181,9 @@ fosse una prova sola, una condizione mai vera in una parte non si vedrebbe.
 classica: *un test non è una prova di Pie*.
 
 =test/verita-test.el= la confronta con la verità, su leggi a caso in un mondo di due valori: c'è
-qualcosa da dare che fa passare il test se e solo se la legge è vera.
+qualcosa da dare che fa passare il test se e solo se la legge è vera. E prova il confronto: se
+chi dà vede anche un caso legato dopo, passa una legge falsa; se non vede niente, una vera non
+può passare. Letta male apposta, la legge non è più ciò che è vero, e il confronto lo vede.
 
 Confrontare due valori di un tipo del modello si può, ma costa: il modello deve
 saper dire quando sono uguali. Per =Nome= è naturale. Per =Scorta= di solito no:
