@@ -26,7 +26,7 @@ compile:
 	  lisp/*.el traduttori/elisp/*.el campione/elisp/*.el
 
 test:
-	$(EMACS) --batch -Q -L $(BOTTEGA)/lisp -L lisp -l test/capitolato-test.el -f ert-run-tests-batch-and-exit
+	$(EMACS) --batch -Q -L $(BOTTEGA)/lisp -L lisp -l test/capitolato-test.el -l test/verita-test.el -f ert-run-tests-batch-and-exit
 
 campione:
 	tools/genera.sh campione

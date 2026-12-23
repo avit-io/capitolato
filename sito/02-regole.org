@@ -64,6 +64,10 @@ Quelle con cui Bottega dice che cosa è vero, una dentro l'altra come serve:
 
 Quasi sempre bastano =Π=, =→= e =≡=.
 
+Ciò che si confronta è fatto con le parole tue, con i numeri, =true=, =false= e =+=, e con le
+liste: =nil= è quella vuota, =(list a b)= ne ha due, =(:: a altre)= mette =a= davanti, =(++ x y)=
+le attacca, =(length x)= le conta.
+
 * Dire che c'è
 
 L'albergo di [[file:01-cominciare.org][Cominciare]]: se non è al completo, una camera libera c'è.
@@ -98,20 +102,52 @@ test cade.
 - *Un verde vale come gli altri*: nessun albergo provato l'ha smentita.
 - *Un =Σ= senza niente davanti è un esempio*: il progetto dà una cosa, una sola.
 
+Si chiama skolemizzazione: perché regge, e che cosa costa, è fra [[file:05-principi.org][i principi]].
+
 Capita anche il contrario: un «per ogni» fra le condizioni, come «se *nessun* nome c'è, la
 scorta è vuota». Provarli tutti non si può. Il progetto dà un nome che c'è, se ce n'è uno:
 allora la legge di quella scorta non parla.
 
 *Una «e» sono due prove*, ognuna con i suoi casi. Se cade, il numero dice quale.
 
+* Dire che cosa succede, e in quale ordine
+
+«Quando un cliente parte, prima si chiude il conto, poi si pulisce la camera.»
+
+Una legge non può guardare chi pulisce. Può guardare *ciò che c'è da fare*, se il programma lo
+dice prima di farlo:
+
+#+begin_src capitolato
+(claim Mossa Type)
+(claim chiudi-il-conto (→ Camera Mossa))
+(claim pulisci         (→ Camera Mossa))
+(claim alla-partenza   (→ Albergo Camera (List Mossa)))
+
+(claim prima-il-conto-poi-le-pulizie
+  (Π ((albergo Albergo) (camera Camera))
+    (→ (≡ (occupata albergo camera) true)
+       (≡ (alla-partenza albergo camera)
+          (list (chiudi-il-conto camera) (pulisci camera))))))
+
+(claim se-non-c-è-nessuno-non-si-fa-niente
+  (Π ((albergo Albergo) (camera Camera))
+    (→ (≡ (occupata albergo camera) false)
+       (≡ (alla-partenza albergo camera) nil))))
+#+end_src
+
+L'ordine è quello della lista. Se il programma manda a pulire prima di chiudere il conto, il
+test cade e mostra le due liste.
+
+Questo chiede qualcosa a chi scrive il programma: decidere prima, e fare dopo. Che poi le mosse
+siano fatte davvero, la legge non lo sa.
+
 * Che cosa non può dire
 
 - *Che due funzioni sono uguali*: se ne confrontano i risultati.
-- *Ciò che non tutti i linguaggi hanno*: ci sono i numeri, =true=, =false= e =+=.
-  Il resto è del modello, e si dichiara con un =claim=.
-- *Ordine, tempi ed effetti*, a meno che il modello non li abbia come valori: ciò che c'è da
-  fare, invece di ciò che è stato fatto. La concorrenza, no.
-- *Le liste di Bottega*, e le altre sue parole: non ancora.
+- *Ciò che non tutti i linguaggi hanno*: il resto è del modello, e si dichiara con un =claim=.
+- *Che una cosa è stata fatta*, quanto ci ha messo, e che cosa succede insieme ad altro.
+- *Tutto quello che dice Bottega*: «di ogni cosa in una lista» ( =Every= ), =Maybe= e le relazioni
+  non ci sono ancora.
 
 * Che cosa risponde
 

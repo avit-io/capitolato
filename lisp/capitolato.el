@@ -26,7 +26,8 @@
 ;; read, with their places, so an error is at its line of the specification.
 ;;
 ;; Of the words of Bottega a law can use those that every language has: numbers, true, false and +,
-;; and the types Nat and Bool.  All the others are of the model, and are claimed.
+;; and lists, with nil, ::, list, ++ and length.  The types are Nat, Bool, those of the model, and
+;; List of one of them.  All the other words are of the model, and are claimed.
 ;;
 ;; What comes out is JSON, with nothing to run in it.  Who writes the tests starts from there.
 
@@ -53,6 +54,14 @@
 
 ;;;; What each form is
 
+(defconst capitolato--words '("Nat" "Bool" "List" "true" "false" "+" "nil" "::" "list" "++" "length")
+  "The words of Bottega that a law can use: nobody can claim them.")
+
+(defun capitolato--word-p (datum)
+  "Whether DATUM is one of the words of Bottega that a law can use.
+Its nil is a symbol, and not that of Emacs."
+  (and datum (symbolp datum) (member (symbol-name datum) capitolato--words)))
+
 (defun capitolato--law-p (datum)
   "Whether DATUM says that something is true.
 An arrow does if what it ends with does: if not, it is an operation."
@@ -64,6 +73,9 @@ An arrow does if what it ends with does: if not, it is an operation."
   "What SYNTAX is: (KIND NAME BODY SYNTAX).
 KIND is `type', `operation' or `law'."
   (pcase (capitolato--parts syntax)
+    ((and `(,_ ,name ,_) (guard (capitolato--word-p (capitolato--datum name))))
+     (capitolato--fail name "`%s' is a word of Bottega: a claim has a name of its own"
+                       (capitolato--datum name)))
     (`(,head ,name ,body)
      (pcase (list (capitolato--datum head) (capitolato--datum name) (capitolato--datum body))
        (`(claim ,(and name (pred symbolp)) Type) (list 'type name body syntax))
@@ -104,31 +116,49 @@ KIND is `type', `operation' or `law'."
 
 ;;;; What it says, as data
 
+(defun capitolato--type (datum)
+  "The type DATUM as data, or nil if a law cannot speak of it.
+It is a name, or (lista . TYPE) for a list."
+  (pcase datum
+    ((and (pred symbolp) (pred identity)) (symbol-name datum))
+    (`(List ,inner)
+     (let ((type (capitolato--type inner)))
+       (and type `((lista . ,type)))))))
+
 (defun capitolato--operation (form)
-  "What the operation FORM takes, and what it gives: (TYPES TYPE)."
-  (let ((said (pcase (capitolato--datum (nth 2 form))
-                (`(→ . ,types) (list (butlast types) (car (last types))))
-                (type (list nil type)))))
-    (unless (seq-every-p #'symbolp (cons (cadr said) (car said)))
-      (capitolato--fail (nth 2 form) "an operation takes and gives types with a name"))
-    said))
+  "What the operation FORM takes, and what it gives: (TYPES TYPE), as data."
+  (let* ((said (pcase (capitolato--datum (nth 2 form))
+                 (`(→ . ,types) types)
+                 (type (list type))))
+         (types (seq-map #'capitolato--type said)))
+    (unless (seq-every-p #'identity types)
+      (capitolato--fail (nth 2 form) "an operation takes and gives types with a name, or lists of them"))
+    (list (butlast types) (car (last types)))))
 
 (defun capitolato--term (claimed bound syntax)
   "The term SYNTAX as data.
 CLAIMED is an alist from the operations to how many things each takes, and
 BOUND are the binders."
-  (let ((parts (cdr (capitolato--parts syntax))))
+  (let ((parts (cdr (capitolato--parts syntax)))
+        (inside (lambda (inner) (capitolato--term claimed bound inner))))
     (pcase (capitolato--datum syntax)
       ((and (pred natnump) number) `((valore . ,number)))
       ('true '((valore . t)))
       ('false '((valore . :false)))
       ((and (pred symbolp) name (guard (assq name bound))) `((nome . ,(symbol-name name))))
+      ((and (pred capitolato--word-p) (app symbol-name "nil")) '((lista . [])))
+      (`(list . ,_) `((lista . ,(vconcat (seq-map inside parts)))))
+      ;; What is put before a list that is written, is of it; and before another, it is one more list.
+      (`(:: ,_ ,_)
+       (pcase (seq-map inside parts)
+         (`(,first ((lista . ,rest))) `((lista . ,(vconcat (list first) rest))))
+         (`(,first ,rest) `((op . "++") (di . ,(vector `((lista . ,(vector first))) rest))))))
       ((or `(,(and op (pred symbolp)) . ,_) (and op (pred symbolp)))
-       (pcase (if (eq op '+) 2 (alist-get op claimed))
+       (pcase (alist-get op '((+ . 2) (++ . 2) (length . 1)) (alist-get op claimed))
          ('nil (capitolato--fail syntax "`%s' is not claimed here, and not every language has it" op))
          ((pred (= (length parts)))
           `((op . ,(symbol-name op))
-            (di . ,(vconcat (seq-map (lambda (inner) (capitolato--term claimed bound inner)) parts)))))
+            (di . ,(vconcat (seq-map inside parts)))))
          (_ (capitolato--fail syntax "`%s' is not given all it takes: cases cannot compare functions" op))))
       (_ (capitolato--fail syntax "it cannot be tried on cases")))))
 
@@ -155,6 +185,10 @@ CLAIMED and BOUND are those of `capitolato--term'."
 ;; that is green is true of that case, whatever the project gives: it cannot help a wrong program.
 ;;
 ;; With no more names to bind, what is left is made of →, ×, Either and ¬ of comparisons.
+;;
+;; In the words of logic: the law in prenex form, with a function of Skolem for each `there is one'.
+;; To bring out what is supposed of every one is of classical logic, and not of Bottega: a test that
+;; passes is no proof there.
 
 (defun capitolato--bind (claimed binders scope syntax name type kind)
   "BINDERS with one more, at SYNTAX: NAME, of TYPE.
@@ -228,14 +262,14 @@ PROMISED is whether the law promises it, or supposes it."
                     (here (lambda (inside) (bottega--stx inside (bottega--stx-loc syntax))))
                     (rest (funcall here (list (car (capitolato--parts syntax)) (funcall here others) (nth 1 parts)))))
          (pcase (capitolato--datum binder)
-           (`(,(and name (pred symbolp)) ,(and type (pred symbolp)))
+           (`(,(and name (pred symbolp)) ,(app capitolato--type (and type (pred identity))))
             (capitolato--under claimed binders scope promised (list binder name type (if promised 'case 'against)) rest))
-           (_ (capitolato--fail binder "a case is (NAME TYPE), with the name of a type")))))
-      (`(Σ ,(and type (pred symbolp)) (λ (,(and name (pred symbolp))) ,_))
+           (_ (capitolato--fail binder "a case is (NAME TYPE), with the name of a type, or a list of one")))))
+      (`(Σ ,(app capitolato--type (and type (pred identity))) (λ (,(and name (pred symbolp))) ,_))
        (capitolato--under claimed binders scope promised (list syntax name type (if promised 'witness 'case))
                           (nth 2 (capitolato--parts (nth 1 parts)))))
       (`(Σ . ,_)
-       (capitolato--fail syntax "what there is, is (Σ TYPE (λ (NAME) ...)), with the name of a type"))
+       (capitolato--fail syntax "what there is, is (Σ TYPE (λ (NAME) ...)), with the name of a type, or a list of one"))
       (_ (capitolato--fail
           syntax "cases cannot say that this is false: it is said with Π, Σ, →, ¬, ×, Either and ≡")))))
 
@@ -287,7 +321,7 @@ asked only for the cases of which the law speaks.  Each says after how many."
            (seq-map-indexed
             (pcase-lambda (`(,name ,type ,kind ,from) index)
               `((dato . ,(symbol-name name))
-                (tipo . ,(symbol-name type))
+                (tipo . ,type)
                 (smentisce . ,(if (eq kind 'against) t :false))
                 (da . ,(vconcat (seq-map #'symbol-name from)))
                 (dopo . ,(seq-count (lambda (it) (<= (funcall level it) index)) conditions))))
@@ -316,7 +350,7 @@ CLAIMED is that of `capitolato--term'."
            ,@(and (cdr proofs) `((parte . ,(1+ index))))
            (per-ogni . ,(vconcat (seq-keep (pcase-lambda (`(,name ,type ,kind ,_))
                                              (and (eq kind 'case)
-                                                  (vector (symbol-name name) (symbol-name type))))
+                                                  (vector (symbol-name name) type)))
                                            binders)))
            (se . ,conditions)
            ,@(and (not (seq-empty-p given)) `((dati . ,given)))
@@ -334,28 +368,40 @@ things are the same, and its conditions that they are, or that they are not."
        (seq-every-p (lambda (it) (or (alist-get 'uguali it) (alist-get 'diversi it)))
                     (alist-get 'se law))))
 
+(defun capitolato--lists-p (data)
+  "Whether there is a list in DATA, types or terms."
+  (pcase data
+    ((pred vectorp) (seq-some #'capitolato--lists-p data))
+    (`(lista . ,_) t)
+    (`(op . "length") t)
+    ((pred consp) (or (capitolato--lists-p (car data)) (capitolato--lists-p (cdr data))))))
+
 (defun capitolato--data (name forms heading-of)
   "FORMS, those of the specification NAME, as data.
 HEADING-OF gives of the syntax of a law the heading it is under, or nil.
-The version is the first that can say them: 1 if every law is said as every
-law was at first, so that who reads only those reads what it always read."
+The version is the first that can say them: 1 if there are no lists, and every
+law is said as every law was at first; so who reads only those reads what it
+always read."
   (let* ((claimed (seq-map (lambda (form) (cons (cadr form) (length (car (capitolato--operation form)))))
                            (capitolato--of '(operation) forms)))
          (laws (seq-mapcat (lambda (law)
                              (let ((heading (funcall heading-of (nth 3 law))))
                                (seq-map (lambda (it) (append it (and heading `((sezione . ,heading)))))
                                         (capitolato--laws claimed law))))
-                           (capitolato--of '(law) forms))))
-    `((capitolato . ,(if (seq-every-p #'capitolato--plain-p laws) 1 2))
+                           (capitolato--of '(law) forms)))
+         (operations (seq-map (lambda (form)
+                                (pcase-let ((`(,takes ,gives) (capitolato--operation form)))
+                                  `((op . ,(symbol-name (cadr form)))
+                                    (prende . ,(vconcat takes))
+                                    (dà . ,gives))))
+                              (capitolato--of '(operation) forms))))
+    `((capitolato . ,(if (and (seq-every-p #'capitolato--plain-p laws)
+                              (not (capitolato--lists-p (list operations laws))))
+                         1 2))
       (specifica . ,name)
       (tipi . ,(vconcat (seq-map (lambda (form) (symbol-name (cadr form)))
                                  (capitolato--of '(type) forms))))
-      (operazioni . ,(vconcat (seq-map (lambda (form)
-                                         `((op . ,(symbol-name (cadr form)))
-                                           (prende . ,(vconcat (seq-map #'symbol-name
-                                                                        (car (capitolato--operation form)))))
-                                           (dà . ,(symbol-name (cadr (capitolato--operation form))))))
-                                       (capitolato--of '(operation) forms))))
+      (operazioni . ,(vconcat operations))
       (leggi . ,(vconcat laws)))))
 
 ;;;; A design in Org

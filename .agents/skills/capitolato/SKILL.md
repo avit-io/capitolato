@@ -56,11 +56,14 @@ an example. There are also `×` (and) and `Either` (or), but two claims are bett
 - **It does not say how the code is made.** If one can guess the code from the claims, they say too
   much. An operation is a question, not a method.
 - **An operation answers one question.** « Is it there? » and « how many? » are two.
-- What is compared is made of the operations, numbers, `true`, `false` and `+`, with the types `Nat`
-  and `Bool`. No syntax of your own, and not yet the lists of Bottega: if a claim needs more, say so
-  to the person, and do not drop what it was about.
-- Order, time and what is done to the world can be said only if the model has them as values: what
-  is to be done, not what was done. If it does not, say it to the person: it is their choice.
+- What is compared is made of the operations, numbers, `true`, `false`, `+`, and lists: `nil`,
+  `(list a b)`, `(:: a others)`, `++`, `length`. The types are `Nat`, `Bool`, those claimed, and
+  `(List T)`. No syntax of your own: if a claim needs more, say so to the person, and do not drop
+  what it was about.
+- What is done to the world is said as what is to be done, a list of moves, and the order is that of
+  the list: `(≡ (alla-partenza albergo camera) (list (chiudi-il-conto camera) (pulisci camera)))`.
+  It asks the program to decide first and act later: tell the person, it is their choice. That the
+  moves are then made, how long they take, and what happens at once, no claim says.
 
 In a design in Org the claims go under their sentence, in a block `#+begin_src capitolato`.
 Compare the two: if the claims say less than the sentence, tell the person what is left out.

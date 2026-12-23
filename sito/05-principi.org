@@ -1,0 +1,159 @@
+#+title: I principi
+#+subtitle: Perché un test può dire qualcosa di una legge, e che cosa si paga
+#+nav: I principi
+
+Nessuno di questi è nuovo: vengono dalla logica e dal modo di provare i programmi, e hanno un
+nome. Qui c'è come li usa Capitolato, sull'albergo di [[file:01-cominciare.org][Cominciare]], e che cosa costa ognuno.
+
+* Si cerca di smentire, non di dimostrare
+
+#+begin_example
+per ogni albergo e ogni camera: liberarla la libera
+#+end_example
+
+Gli alberghi sono infiniti. Il test ne pesca un centinaio e cerca quello che non torna. Un caso
+contrario basta a dire che la legge è falsa per quel programma; cento casi a favore non bastano a
+dire che è vera.
+
+- *Si chiama* prova basata su proprietà. È l'idea di [[https://www.cs.tufts.edu/comp/150FP/archive/john-hughes/quick.pdf][QuickCheck]], di Koen Claessen e John Hughes.
+- *Costa* la certezza. Se il programma sbaglia in un caso che non viene mai pescato, è verde.
+
+* Chi dice che c'è, dice qual è
+
+#+begin_example
+per ogni albergo non al completo: esiste una camera libera
+#+end_example
+
+«Esiste» non si può smentire: non averla trovata non vuol dire che non c'è. Allora la frase si
+cambia in un'altra:
+
+#+begin_example
+esiste una funzione f, tale che
+per ogni albergo non al completo: la camera f(albergo) è libera
+#+end_example
+
+La seconda dice la stessa cosa della prima: se ogni albergo ha una camera libera, =f= è quella che ne
+sceglie una. Ma ora «esiste» sta davanti a tutto, e a quella domanda risponde il progetto, *scrivendo*
+=f=. Ciò che resta è un «per ogni», e quello si può smentire.
+
+Non importa quante siano le camere, nemmeno se fossero infinite: per ogni albergo se ne guarda una.
+
+- *Si chiama* [[https://en.wikipedia.org/wiki/Skolem_normal_form][skolemizzazione]], da Thoralf Skolem, e =f= è una funzione di Skolem. In Pie è ancora più
+  diretto: la prova di un =Π= che finisce con un =Σ= /è/ una funzione che dà la coppia. Per gli
+  esistenziali in QuickCheck lo consigliava già [[https://mail.haskell.org/pipermail/haskell/2008-October/020673.html][Claessen]].
+- *Costa* che =f= va scritta. Se una cosa si sa che c'è, e non la si sa calcolare, la legge non si
+  prova.
+- *Attenzione al rosso*: smentisce =f=, o il programma. Non smentisce «esiste»: un'altra =f= poteva
+  andare.
+
+* Ciò che si suppone va al contrario
+
+#+begin_example
+se nessuna camera è occupata, l'albergo è vuoto
+#+end_example
+
+C'è un «per ogni» nella *condizione*: per ogni camera, non è occupata. Per sapere se la condizione
+è vera bisognerebbe guardarle tutte. Anche questa frase si gira:
+
+#+begin_example
+c'è una camera tale che: se lei non è occupata, l'albergo è vuoto
+#+end_example
+
+Sembra strana, ma è la stessa. Se l'albergo ha un cliente, si indica la sua camera: è occupata, e la
+frase non chiede altro. Se è vuoto, va bene una qualunque. Ora è un «esiste», e si torna al punto di
+prima: la camera la indica il progetto.
+
+Vale in generale. Ciò che la legge promette e ciò che suppone si scambiano le parti:
+
+|             | promesso        | supposto        |
+|-------------+-----------------+-----------------|
+| «per ogni»  | lo pesca il test | lo dà il progetto |
+| «esiste»    | lo dà il progetto | lo pesca il test |
+
+- *Si chiama* portare la formula in forma prenessa: tutti i quantificatori davanti. Sotto un «se» e
+  sotto un «non» si rovesciano. Dare un caso contro ciò che si suppone è anche l'idea della
+  [[https://brics.dk/RS/97/42][no-counterexample interpretation]] di Georg Kreisel.
+- *Costa* che almeno una camera ci sia: di un tipo senza valori non si può indicare niente. E
+  costa la logica costruttiva: questo passo in Pie non si può fare, è di logica classica. Se ne
+  parla [[*Il test non è una prova di Pie][più sotto]].
+
+* Il testimone vede solo ciò che gli sta intorno
+
+#+begin_example
+c'è una camera che va bene a tutti i clienti
+per ogni cliente c'è una camera che gli va bene
+#+end_example
+
+Non sono la stessa frase. Nella prima la camera si sceglie prima di sapere chi arriva, e la funzione
+del progetto non riceve il cliente. Nella seconda lo riceve. Chi scrive la legge decide che cosa si
+può sapere, e quando, solo con l'ordine delle parole.
+
+- *Si chiama* dipendenza, o campo di un quantificatore: gli argomenti di una funzione di Skolem
+  sono i nomi che la circondano.
+- *Costa* niente, ma è l'errore più facile: =Σ= e =Π= scambiati dicono un'altra cosa.
+
+* Una condizione che non capita non prova niente
+
+#+begin_example
+se la camera era occupata, liberarla la libera
+#+end_example
+
+Se si pescano solo alberghi vuoti, la condizione è sempre falsa e la legge è sempre vera. È verde, e
+non si è provato niente. Per questo un test conta di quanti casi la legge parla davvero, e se sono
+troppo pochi cade.
+
+È anche il motivo per cui *una «e» sono due prove*: contate insieme, una parte che non parla mai si
+nasconderebbe dietro l'altra.
+
+- *Si chiama* verità a vuoto, e cercarla si chiama vacuity detection.
+- *Costa* che a volte cade un programma giusto. Mancano i casi, e vanno pescati meglio.
+
+* Di un tipo si dice solo ciò che se ne può chiedere
+
+=(claim Camera Type)= non dice com'è fatta una camera. La legge la può passare a un'operazione, o
+confrontare con un'altra, e nient'altro. Così il modello resta di chi scrive il programma, e la stessa
+legge vale per un numero, per un codice o per un oggetto.
+
+- *Si chiama* specifica algebrica dei tipi astratti: si dice che cosa vale fra le operazioni, non
+  come sono fatte. Ci hanno lavorato John Guttag e Barbara Liskov, negli anni Settanta.
+- *Costa* che le parole si legano al programma a mano. Se lì si dice male che cosa vuol dire
+  =occupata=, è tutto verde e non vale niente.
+
+* Prima si decide, poi si fa
+
+#+begin_example
+quando parte, prima si chiude il conto, poi si pulisce
+#+end_example
+
+Un effetto non è un valore: non si può confrontare, né rifare cento volte. Una lista di *mosse da
+fare* sì. La legge parla di quella, e l'ordine è quello della lista.
+
+- *Si chiama* trattare gli effetti come dati. È anche il modo di [[https://avit-io.github.io/sinopia/][Sinopia]].
+- *Costa* una pretesa sul programma, che deve essere fatto così. E chi poi esegue le mosse resta fuori
+  dalla legge.
+
+* Il test non è una prova di Pie
+
+Le parole sono di Bottega, che è costruttiva. Il test le legge come la logica classica, e qui le due
+strade si dividono:
+
+| Nella legge            | Una prova in Pie                 | Il test                               |
+|------------------------+----------------------------------+---------------------------------------|
+| =(Either A B)=         | dice quale dei due               | guarda se almeno uno è vero           |
+| =(¬ (¬ A))=            | è meno di =A=                    | è =A=                                 |
+| =(→ (Π … C) B)=        | può usare =C= su quanti casi vuole | chiede il caso in cui =C= non è vera |
+| =(Π … (Σ … C))=        | una funzione, e la prova di =C=  | la funzione, e =C= provata sui casi   |
+
+Quindi un verde non dà una prova, nemmeno a pezzi. E una legge può passare il test, essere vera, e non
+avere una prova in Pie. Per una specifica va bene così: chiede che cosa è vero del programma, non
+perché. Se un giorno serve il perché, la legge è già scritta nella lingua giusta per cercarlo.
+
+* Come si sa che regge
+
+Girare una frase in un'altra è il punto in cui è facile sbagliarsi. Per questo nel repository c'è un
+[[https://github.com/avit-io/capitolato/blob/main/test/verita-test.el][test]] che prende centinaia di leggi a caso, in un mondo di due soli valori. Lì si può contare tutto: se la
+legge è vera, e se c'è qualcosa che il progetto può dare per far passare il test. Le due risposte
+devono essere sempre uguali.
+
+È anche lui un test, quindi non dimostra. E guarda come Capitolato smonta una legge, non i traduttori:
+quelli si provano sulla specifica [[file:03-tradurre.org][campione]].

@@ -1,0 +1,40 @@
+; Le liste, ovunque può stare un tipo, e con tutte le parole di Bottega che una legge usa.
+(claim Scorta Type)
+(claim Nome Type)
+(claim Mossa Type)
+(claim nomi   (→ Scorta (List Nome)))
+(claim mosse  (→ Scorta (List Nome) (List Mossa)))
+(claim avvisa (→ Nome Mossa))
+(claim nuova  Scorta)
+(claim fai    (→ Scorta (List Mossa) Scorta))
+(claim gruppi (→ Scorta (List (List Nome))))
+(claim conti  (→ Scorta (List Nat)))
+
+(claim una-nuova-non-ha-nomi (≡ (nomi nuova) nil))
+
+(claim niente-da-fare-per-nessuno (Π ((scorta Scorta)) (≡ nil (mosse scorta nil))))
+
+(claim uno-dopo-l-altro
+  (Π ((scorta Scorta) (nome Nome) (altri (List Nome)))
+    (≡ (mosse scorta (:: nome altri)) (:: (avvisa nome) (mosse scorta altri)))))
+
+(claim in-due-volte
+  (Π ((scorta Scorta) (prima (List Mossa)) (poi (List Mossa)))
+    (≡ (nomi (fai scorta (++ prima poi))) (nomi (fai (fai scorta prima) poi)))))
+
+(claim chi-c-è-è-in-elenco
+  (Π ((scorta Scorta) (len Nome))
+    (→ (¬ (≡ (nomi scorta) nil))
+       (Σ (List Nome) (λ (slices) (Σ (List Nome) (λ (length-)
+         (≡ (nomi scorta) (++ slices (:: len length-))))))))))
+
+(claim un-gruppo-solo
+  (Π ((scorta Scorta)) (≡ (gruppi scorta) (list nil (nomi scorta)))))
+
+(claim quanti
+  (Π ((scorta Scorta) (altri (List Nome)))
+    (≡ (+ (length (nomi scorta)) (length (++ altri (nomi scorta)))) (length (conti scorta)))))
+
+(claim uno-due-tre
+  (Π ((scorta Scorta) (vero (List Bool)))
+    (Either (≡ (conti scorta) (list 1 2 3)) (¬ (≡ vero (list true false))))))

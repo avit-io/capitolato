@@ -56,7 +56,7 @@ data Formula
   | Or [Formula]
   | Sure Bool
 
-data Term = Name String | Count Integer | Truth Bool | Apply String [Term]
+data Term = Name String | Count Integer | Truth Bool | List [Term] | Apply String [Term]
 
 instance FromJSON Spec where
   parseJSON = withObject "specification" $ \o -> do
@@ -66,21 +66,28 @@ instance FromJSON Spec where
       else Spec <$> o .: "specifica" <*> o .: "tipi" <*> o .: "operazioni" <*> o .: "leggi"
 
 instance FromJSON Op where
-  parseJSON = withObject "operation" $ \o -> Op <$> o .: "op" <*> o .: "prende" <*> o .: "dà"
+  parseJSON = withObject "operation" $ \o ->
+    Op <$> o .: "op" <*> (mapM typed =<< o .: "prende") <*> (typed =<< o .: "dà")
+
+-- | A type: a name of the specification, in brackets if it is a list of them.
+typed :: Value -> Parser String
+typed = \case
+  Object o -> (\it -> "[" <> it <> "]") <$> (typed =<< o .: "lista")
+  it -> parseJSON it
 
 instance FromJSON Law where
   parseJSON = withObject "law" $ \o ->
     Law
       <$> o .: "legge"
       <*> o .:? "parte"
-      <*> o .: "per-ogni"
+      <*> (mapM (\(name, of_) -> (,) name <$> typed of_) =<< o .: "per-ogni")
       <*> o .: "se"
       <*> o .:? "dati" .!= []
       <*> formula o
 
 instance FromJSON Given where
   parseJSON = withObject "what is given" $ \o ->
-    Given <$> o .: "dato" <*> o .: "tipo" <*> o .: "smentisce" <*> o .: "da" <*> o .: "dopo"
+    Given <$> o .: "dato" <*> (typed =<< o .: "tipo") <*> o .: "smentisce" <*> o .: "da" <*> o .: "dopo"
 
 instance FromJSON Formula where
   parseJSON = withObject "what a law says" formula
@@ -101,10 +108,12 @@ instance FromJSON Term where
   parseJSON = withObject "term" $ \o -> do
     name <- o .:? "nome"
     value <- o .:? "valore"
-    case (name, value) of
-      (Just it, _) -> pure (Name it)
-      (_, Just (Bool it)) -> pure (Truth it)
-      (_, Just it) -> Count <$> parseJSON it
+    list <- o .:? "lista"
+    case (name, value, list) of
+      (Just it, _, _) -> pure (Name it)
+      (_, Just (Bool it), _) -> pure (Truth it)
+      (_, Just it, _) -> Count <$> parseJSON it
+      (_, _, Just its) -> pure (List its)
       _ -> Apply <$> o .: "op" <*> o .: "di"
 
 main :: IO ()
@@ -201,7 +210,10 @@ term = \case
   Name name -> variable name
   Count number -> show number
   Truth truth -> show truth
+  List its -> "[" <> intercalate ", " (map term its) <> "]"
   Apply "+" [a, b] -> term a <> " + " <> term b
+  Apply "++" [a, b] -> term a <> " <> " <> term b
+  Apply "length" [it] -> "length " <> inside it
   Apply op of_ -> unwords (variable op : "f" : map inside of_)
   where
     inside it@(Apply _ _) = "(" <> term it <> ")"
@@ -243,10 +255,17 @@ context spec = case concatMap has (types spec) of
   [] -> ""
   its -> "(" <> intercalate ", " its <> ") => "
   where
-    has it = ["Eq " <> variable it | it `elem` compared] <> ["Show " <> variable it]
-    compared = [typeOf law a | law <- laws spec, (a, _) <- concatMap sides (end law : conditions law)]
+    has it = ["Eq " <> variable it | it `elem` map inmost compared] <> ["Show " <> variable it]
+    compared = [typeOf law it | law <- laws spec, (a, b) <- concatMap sides (end law : conditions law), it <- [a, b]]
+    inmost = filter (`notElem` ("[]" :: String))
     typeOf law = \case
       Name name -> fromMaybe "" (lookup name (bound law))
+      List its -> case filter (not . null) (map (typeOf law) its) of
+        of_ : _ -> "[" <> of_ <> "]"
+        [] -> ""
+      Apply "++" [a, b] -> case typeOf law a of
+        "" -> typeOf law b
+        of_ -> of_
       Apply name _ -> concat [gives op | op <- ops spec, opName op == name]
       _ -> ""
 
@@ -255,6 +274,7 @@ fornito spec = unwords ("Fornito" : map variable (types spec))
 
 type_ :: Spec -> String -> String
 type_ spec it
+  | '[' : inside <- it = "[" <> type_ spec (init inside) <> "]"
   | it `elem` types spec = variable it
   | it == "Nat" = "Int"
   | otherwise = it
@@ -274,6 +294,7 @@ used law = [it | it <- forAlls law, fst it `elem` concatMap from (givens law) ||
     uses name = \case
       Name it -> it == name
       Apply _ of_ -> any (uses name) of_
+      List its -> any (uses name) its
       _ -> False
 
 -- | A name of the specification as one of Haskell, that is not one of its words, nor one used here.
@@ -288,7 +309,7 @@ variable name
     reserved =
       words "case class data default deriving do else foreign if import in infix infixl infixr"
         <> words "instance let module newtype of then type where"
-        <> words "f prova property withDiscards forAll discard annotateShow assert eval not pure"
+        <> words "f prova property withDiscards forAll discard annotateShow assert eval length not pure"
 
 camel :: String -> String
 camel = go True

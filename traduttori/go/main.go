@@ -38,18 +38,18 @@ type Spec struct {
 }
 
 type Op struct {
-	Name  string   `json:"op"`
-	Takes []string `json:"prende"`
-	Gives string   `json:"dà"`
+	Name  string `json:"op"`
+	Takes []Type `json:"prende"`
+	Gives Type   `json:"dà"`
 }
 
 // Law is one thing to try: Part says which, if its claim says more than one.
 type Law struct {
-	Name   string      `json:"legge"`
-	Part   int         `json:"parte"`
-	ForAll [][2]string `json:"per-ogni"`
-	If     []Formula   `json:"se"`
-	Given  []Given     `json:"dati"`
+	Name   string    `json:"legge"`
+	Part   int       `json:"parte"`
+	ForAll []Binder  `json:"per-ogni"`
+	If     []Formula `json:"se"`
+	Given  []Given   `json:"dati"`
 	Formula
 }
 
@@ -57,7 +57,7 @@ type Law struct {
 // says that there is; or, if Against, one of which it is not true what the law supposes of every one.
 type Given struct {
 	Name    string   `json:"dato"`
-	Type    string   `json:"tipo"`
+	Type    Type     `json:"tipo"`
 	Against bool     `json:"smentisce"`
 	From    []string `json:"da"`
 	After   int      `json:"dopo"`
@@ -75,12 +75,51 @@ type Formula struct {
 	Sure      *bool     `json:"vero"`
 }
 
-// Term is a name, a value (a number or a boolean), or an operation of terms.
+// Term is a name, a value (a number or a boolean), a list that is written, or an operation of terms.
 type Term struct {
 	Name  string `json:"nome"`
 	Value any    `json:"valore"`
+	List  []Term `json:"lista"`
 	Op    string `json:"op"`
 	Of    []Term `json:"di"`
+}
+
+// Type is a name of the specification, with [] before it if it is a list of them.
+type Type string
+
+// UnmarshalJSON reads "TYPE", or {"lista": TYPE}.
+func (t *Type) UnmarshalJSON(text []byte) error {
+	var list struct {
+		Of Type `json:"lista"`
+	}
+	if err := json.Unmarshal(text, &list); err == nil {
+		*t = "[]" + list.Of
+		return nil
+	}
+	var name string
+	err := json.Unmarshal(text, &name)
+	*t = Type(name)
+	return err
+}
+
+// item is the type of what is in a list, if t is one.
+func (t Type) item() (Type, bool) {
+	inside, list := strings.CutPrefix(string(t), "[]")
+	return Type(inside), list
+}
+
+// inmost is the type that is no list, inside t.
+func (t Type) inmost() Type { return Type(strings.ReplaceAll(string(t), "[]", "")) }
+
+// Binder is a name that a law binds, with its type.
+type Binder struct {
+	Name string
+	Type Type
+}
+
+// UnmarshalJSON reads ["NAME", TYPE].
+func (b *Binder) UnmarshalJSON(text []byte) error {
+	return json.Unmarshal(text, &[2]any{&b.Name, &b.Type})
 }
 
 func main() {
@@ -115,10 +154,6 @@ func (s Spec) write(pkg string) ([]byte, error) {
 	var b bytes.Buffer
 	p := func(format string, args ...any) { fmt.Fprintf(&b, format+"\n", args...) }
 
-	p("// Code generated from %s. DO NOT EDIT.\n", s.Name)
-	p("package %s\n", pkg)
-	p("import (\n\"testing\"\n\n\"pgregory.net/rapid\"\n)\n")
-
 	p("// Fornito lega le parole di %s al modello, e dal modello pesca i casi.", s.Name)
 	p("// Un'operazione può modificare ciò che riceve: dopo, le leggi non lo usano più.")
 	p("type Fornito%s interface {", s.params())
@@ -131,7 +166,7 @@ func (s Spec) write(pkg string) ([]byte, error) {
 	}
 	p("")
 	for _, c := range s.cases() {
-		p("%s() *rapid.Generator[%s]", c[0], goType(c[1]))
+		p("%s() *rapid.Generator[%s]", c.Name, goType(c.Type))
 	}
 	given := map[string]bool{}
 	for _, l := range s.Laws {
@@ -156,10 +191,10 @@ func (s Spec) write(pkg string) ([]byte, error) {
 		if i == 0 {
 			p("\n// Uguale a quello che riceve; cambiare l'uno non cambia l'altro.")
 		}
-		p("Copia%s(%s) %s", camel(t), t, t)
+		p("Copia%s(%s) %s", camel(string(t)), t, t)
 	}
 	for _, t := range s.Types {
-		if s.made(t) && s.compared(t) {
+		if s.made(Type(t)) && s.compared(Type(t)) {
 			p("\n// Se due valori sono uguali per chi li usa, anche se non sono lo stesso.")
 			p("Uguali%s(%s, %s) bool", camel(t), t, t)
 		}
@@ -176,17 +211,22 @@ func (s Spec) write(pkg string) ([]byte, error) {
 	for _, l := range s.Laws {
 		s.writeLaw(p, l)
 	}
-	return format.Source(b.Bytes())
+	imports := "\"testing\"\n\n\"pgregory.net/rapid\""
+	if strings.Contains(b.String(), "slices.") {
+		imports = "\"slices\"\n" + imports
+	}
+	head := fmt.Sprintf("// Code generated from %s. DO NOT EDIT.\n\npackage %s\n\nimport (\n%s\n)\n\n", s.Name, pkg, imports)
+	return format.Source(append([]byte(head), b.Bytes()...))
 }
 
 func (s Spec) writeLaw(p printer, l Law) {
-	w := writer{s, l, s.changedTwice(l)}
+	w := writer{s, l, s.changedTwice(l), true}
 
 	p("\nfunc prova%s%s(t *testing.T, f Fornito%s) {", camel(l.title()), s.params(), brackets(s.Types))
 	p("rapid.Check(t, func(t *rapid.T) {")
 	for _, v := range l.ForAll {
-		if l.uses(v[0]) {
-			p("%s := f.%s().Draw(t, %q)", variable(v[0]), caseOf(s, v), v[0])
+		if l.uses(v.Name) {
+			p("%s := f.%s().Draw(t, %q)", variable(v.Name), caseOf(s, v), v.Name)
 		}
 	}
 	speaks := func(conditions []Formula) {
@@ -225,11 +265,14 @@ func (s Spec) writeLaw(p printer, l Law) {
 		names = [2]string{"prima", "dopo"}
 	}
 	var said, args []string
-	sides := [2]string{}
+	sides := w.both([2]Term{first, then})
 	for i, side := range [2]Term{first, then} {
-		sides[i] = w.term(side)
 		switch {
-		case side.Op != "":
+		case side.empty() && l.Different != nil:
+			said = append(said, "e doveva avere qualcosa")
+		case side.empty():
+			said = append(said, "e doveva essere vuota")
+		case side.Op != "" || side.List != nil:
 			name := free(l, names[i])
 			p("%s := %s", name, sides[i])
 			said, args = append(said, sides[i]+" è %v"), append(args, name)
@@ -242,7 +285,7 @@ func (s Spec) writeLaw(p printer, l Law) {
 			said = append(said, "e doveva essere "+sides[i])
 		}
 	}
-	if first.Value != nil {
+	if first.Value != nil || first.empty() {
 		slices.Reverse(said)
 	}
 	if l.Different != nil && len(args) == 2 {
@@ -269,8 +312,11 @@ func (s Spec) op(name string) (Op, bool) {
 func (s Spec) changed(t Term) []string {
 	var names []string
 	op, known := s.op(t.Op)
+	for _, inner := range t.List {
+		names = append(names, s.changed(inner)...)
+	}
 	for i, inner := range t.Of {
-		if known && inner.Name != "" && op.Takes[i] == op.Gives && slices.Contains(s.Types, op.Gives) {
+		if known && inner.Name != "" && op.Takes[i] == op.Gives && s.model(op.Gives) {
 			names = append(names, inner.Name)
 		}
 		names = append(names, s.changed(inner)...)
@@ -301,8 +347,8 @@ func (s Spec) changedTwice(l Law) []string {
 }
 
 // copied are the types of which some law needs a copy.
-func (s Spec) copied() []string {
-	var types []string
+func (s Spec) copied() []Type {
+	var types []Type
 	for _, l := range s.Laws {
 		for _, name := range s.changedTwice(l) {
 			if t := s.typeOf(l, Term{Name: name}); !slices.Contains(types, t) {
@@ -342,15 +388,28 @@ func (l Law) terms() []Term {
 
 // uses tells whether l names again a case: in what it says, or to have something given.
 func (l Law) uses(name string) bool {
-	return slices.ContainsFunc(l.terms(), func(t Term) bool { return t.uses(name) }) ||
-		slices.ContainsFunc(l.Given, func(g Given) bool { return slices.Contains(g.From, name) })
+	return l.times(name) > 0
 }
 
-// bound are the names of l, (NAME, TYPE): its cases, and what is given.
-func (l Law) bound() [][2]string {
+// times is how many times l names name: in what it says, or to have something given.
+func (l Law) times(name string) int {
+	times := 0
+	for _, t := range l.terms() {
+		times += t.times(name)
+	}
+	for _, g := range l.Given {
+		if slices.Contains(g.From, name) {
+			times++
+		}
+	}
+	return times
+}
+
+// bound are the names of l: its cases, and what is given.
+func (l Law) bound() []Binder {
 	bound := slices.Clone(l.ForAll)
 	for _, g := range l.Given {
-		bound = append(bound, [2]string{g.Name, g.Type})
+		bound = append(bound, Binder{g.Name, g.Type})
 	}
 	return bound
 }
@@ -394,36 +453,82 @@ func (f Formula) terms() []Term {
 	return terms
 }
 
-func (t Term) uses(name string) bool {
-	return t.Name == name || slices.ContainsFunc(t.Of, func(inner Term) bool { return inner.uses(name) })
+// times is how many times t names name.
+func (t Term) times(name string) int {
+	times := 0
+	if t.Name == name {
+		times = 1
+	}
+	for _, inner := range slices.Concat(t.List, t.Of) {
+		times += inner.times(name)
+	}
+	return times
 }
+
+// empty tells whether t is the list with nothing, that is written.
+func (t Term) empty() bool { return t.List != nil && len(t.List) == 0 }
 
 // writer writes the terms of a law.
 type writer struct {
 	spec  Spec
 	law   Law
 	twice []string
+	// copies tells whether to write that something is a copy: who reads does not need it.
+	copies bool
 }
 
-func (w writer) term(t Term) string {
+// term is t, that has to be of the type want: it is asked only for a list with nothing in it.
+func (w writer) term(t Term, want Type) string {
 	switch {
 	case t.Value != nil:
 		return fmt.Sprint(t.Value)
+	case t.List != nil:
+		if want == "" {
+			want = w.spec.typeOf(w.law, t)
+		}
+		item, _ := want.item()
+		return goType(want) + "{" + w.terms(t.List, slices.Repeat([]Type{item}, len(t.List))) + "}"
 	case t.Op == "+":
-		return w.term(t.Of[0]) + " + " + w.term(t.Of[1])
+		return w.term(t.Of[0], "Nat") + " + " + w.term(t.Of[1], "Nat")
+	case t.Op == "++":
+		if want == "" {
+			want = w.spec.typeOf(w.law, t)
+		}
+		return "slices.Concat(" + w.terms(t.Of, []Type{want, want}) + ")"
+	case t.Op == "length":
+		return "len(" + w.term(t.Of[0], "") + ")"
 	case t.Op != "":
 		op, _ := w.spec.op(t.Op)
 		of := make([]string, len(t.Of))
 		for i, inner := range t.Of {
-			of[i] = w.term(inner)
+			of[i] = w.term(inner, op.Takes[i])
 			if inner.Name != "" && op.Takes[i] == op.Gives && slices.Contains(w.twice, inner.Name) {
-				of[i] = fmt.Sprintf("f.Copia%s(%s)", camel(op.Gives), of[i])
+				of[i] = fmt.Sprintf("f.Copia%s(%s)", camel(string(op.Gives)), of[i])
+			}
+			// An operation can change a list that it is given, even if it gives something else.
+			if _, list := op.Takes[i].item(); list && inner.Name != "" && w.copies && w.law.times(inner.Name) > 1 {
+				of[i] = "slices.Clone(" + of[i] + ")"
 			}
 		}
 		return fmt.Sprintf("f.%s(%s)", camel(t.Op), strings.Join(of, ", "))
 	default:
 		return variable(t.Name)
 	}
+}
+
+// terms are more of them, each with its type.
+func (w writer) terms(terms []Term, types []Type) string {
+	said := make([]string, len(terms))
+	for i, t := range terms {
+		said[i] = w.term(t, types[i])
+	}
+	return strings.Join(said, ", ")
+}
+
+// both are the two sides of an atom, that have one type.
+func (w writer) both(sides [2]Term) [2]string {
+	t := w.spec.typeOfBoth(w.law, sides)
+	return [2]string{w.term(sides[0], t), w.term(sides[1], t)}
 }
 
 // fails says that f does not hold.
@@ -455,7 +560,8 @@ func (w writer) holds(f Formula, not bool) (string, bool) {
 	switch {
 	case f.atom():
 		sides := f.sides()
-		return w.compare(w.term(sides[0]), w.term(sides[1]), sides[0], sides[1], (f.Different != nil) != not), false
+		said := w.both(sides)
+		return w.compare(said[0], said[1], sides[0], sides[1], (f.Different != nil) != not), false
 	case f.Not != nil:
 		return w.holds(*f.Not, !not)
 	case f.Then != nil:
@@ -486,8 +592,8 @@ func (w writer) says(f Formula) string {
 			is = " non è "
 		}
 		sides := f.sides()
-		plain := writer{w.spec, w.law, nil}
-		return plain.term(sides[0]) + is + plain.term(sides[1])
+		said := writer{w.spec, w.law, nil, false}.both(sides)
+		return said[0] + is + said[1]
 	case f.Not != nil:
 		return "non (" + w.says(*f.Not) + ")"
 	case f.Then != nil:
@@ -503,12 +609,22 @@ func (w writer) says(f Formula) string {
 
 // compare says that a and b, written from x and y, are the same, or that they are not.
 func (w writer) compare(a, b string, x, y Term, not bool) string {
-	if t := w.spec.typeOf(w.law, x); w.spec.made(t) {
-		same := fmt.Sprintf("f.Uguali%s(%s, %s)", camel(t), a, b)
+	t := w.spec.typeOfBoth(w.law, [2]Term{x, y})
+	is := "=="
+	if not {
+		is = "!="
+	}
+	if x.empty() {
+		a, y = b, x
+	}
+	if y.empty() {
+		return "len(" + a + ") " + is + " 0"
+	}
+	if _, list := t.item(); list || w.spec.made(t) {
 		if not {
-			return "!" + same
+			return "!" + w.same(t, a, b)
 		}
-		return same
+		return w.same(t, a, b)
 	}
 	if x.Value != nil {
 		a, b, y = b, a, x
@@ -519,22 +635,44 @@ func (w writer) compare(a, b string, x, y Term, not bool) string {
 		}
 		return a
 	}
-	if not {
-		return a + " != " + b
+	return a + " " + is + " " + b
+}
+
+// same says that a and b, of the type t, are the same.
+func (w writer) same(t Type, a, b string) string {
+	item, list := t.item()
+	_, nested := item.item()
+	switch {
+	case list && nested:
+		return fmt.Sprintf("slices.EqualFunc(%s, %s, func(a, b %s) bool { return %s })", a, b, goType(item), w.same(item, "a", "b"))
+	case list && w.spec.made(item):
+		return fmt.Sprintf("slices.EqualFunc(%s, %s, f.Uguali%s)", a, b, camel(string(item)))
+	case list:
+		return fmt.Sprintf("slices.Equal(%s, %s)", a, b)
+	case w.spec.made(t):
+		return fmt.Sprintf("f.Uguali%s(%s, %s)", camel(string(t)), a, b)
+	default:
+		return a + " == " + b
 	}
-	return a + " == " + b
 }
 
-// made tells whether t is a type of the model that some operation makes.
-func (s Spec) made(t string) bool {
-	return slices.Contains(s.Types, t) && slices.ContainsFunc(s.Ops, func(op Op) bool { return op.Gives == t })
+// model tells whether t is a type of the model.
+func (s Spec) model(t Type) bool { return slices.Contains(s.Types, string(t)) }
+
+// made tells whether t is a type of the model that some operation makes.  One that lists some of
+// them does not.
+func (s Spec) made(t Type) bool {
+	return s.model(t) && slices.ContainsFunc(s.Ops, func(op Op) bool { return op.Gives == t })
 }
 
-// compared tells whether some law compares two values of the type t.
-func (s Spec) compared(t string) bool {
+// compared tells whether some law compares two values of the type t, or two lists of them.
+func (s Spec) compared(t Type) bool {
 	return slices.ContainsFunc(s.Laws, func(l Law) bool {
 		for _, f := range append(slices.Clone(l.If), l.Formula) {
-			if slices.ContainsFunc(f.atoms(), func(a Formula) bool { return s.typeOf(l, a.sides()[0]) == t }) {
+			if slices.ContainsFunc(f.atoms(), func(a Formula) bool {
+				sides := a.sides()
+				return !sides[0].empty() && !sides[1].empty() && s.typeOfBoth(l, sides).inmost() == t
+			}) {
 				return true
 			}
 		}
@@ -547,7 +685,7 @@ func (s Spec) params() string {
 	params := make([]string, len(s.Types))
 	for i, t := range s.Types {
 		params[i] = t + " any"
-		if s.compared(t) && !s.made(t) {
+		if s.compared(Type(t)) && !s.made(Type(t)) {
 			params[i] = t + " comparable"
 		}
 	}
@@ -562,23 +700,51 @@ func brackets(names []string) string {
 	return "[" + strings.Join(names, ", ") + "]"
 }
 
-func (s Spec) typeOf(l Law, t Term) string {
-	for _, v := range l.bound() {
-		if v[0] == t.Name {
-			return v[1]
+// typeOf is the type of t in l; of a list with nothing in it, that is written, it is not known.
+func (s Spec) typeOf(l Law, t Term) Type {
+	switch {
+	case t.List != nil:
+		for _, inner := range t.List {
+			if of := s.typeOf(l, inner); of != "" {
+				return "[]" + of
+			}
+		}
+		return ""
+	case t.Op == "++":
+		return s.typeOfBoth(l, [2]Term{t.Of[0], t.Of[1]})
+	case t.Op == "+", t.Op == "length":
+		return "Nat"
+	case t.Op != "":
+		op, _ := s.op(t.Op)
+		return op.Gives
+	case t.Name != "":
+		for _, v := range l.bound() {
+			if v.Name == t.Name {
+				return v.Type
+			}
 		}
 	}
-	op, _ := s.op(t.Op)
-	return op.Gives
+	if _, is := t.Value.(bool); is {
+		return "Bool"
+	}
+	return "Nat"
 }
 
-// cases are what the project draws, (NAME, TYPE): one for a type of the model, and one for each
+// typeOfBoth is the type of two terms that have the same: one of them may not say it.
+func (s Spec) typeOfBoth(l Law, both [2]Term) Type {
+	if t := s.typeOf(l, both[0]); t != "" {
+		return t
+	}
+	return s.typeOf(l, both[1])
+}
+
+// cases are what the project draws, one for a type of the model, and one for each
 // name of another type, for a number says nothing of what it counts.
-func (s Spec) cases() [][2]string {
-	var cases [][2]string
+func (s Spec) cases() []Binder {
+	var cases []Binder
 	for _, l := range s.Laws {
 		for _, v := range l.ForAll {
-			if c := [2]string{caseOf(s, v), v[1]}; l.uses(v[0]) && !slices.Contains(cases, c) {
+			if c := (Binder{caseOf(s, v), v.Type}); l.uses(v.Name) && !slices.Contains(cases, c) {
 				cases = append(cases, c)
 			}
 		}
@@ -586,29 +752,32 @@ func (s Spec) cases() [][2]string {
 	return cases
 }
 
-func caseOf(s Spec, v [2]string) string {
-	if slices.Contains(s.Types, v[1]) {
-		return "Caso" + camel(v[1])
+func caseOf(s Spec, v Binder) string {
+	if s.model(v.Type) {
+		return "Caso" + camel(string(v.Type))
 	}
-	return "Caso" + camel(v[0])
+	return "Caso" + camel(v.Name)
 }
 
 // free is name, if nothing in l has it already.
 func free(l Law, name string) string {
-	if slices.ContainsFunc(l.bound(), func(v [2]string) bool { return variable(v[0]) == name }) {
+	if slices.ContainsFunc(l.bound(), func(v Binder) bool { return variable(v.Name) == name }) {
 		return free(l, name+"Valore")
 	}
 	return name
 }
 
-func goType(t string) string {
+func goType(t Type) string {
+	if item, list := t.item(); list {
+		return "[]" + goType(item)
+	}
 	switch t {
 	case "Nat":
 		return "int"
 	case "Bool":
 		return "bool"
 	}
-	return t
+	return string(t)
 }
 
 // variable is a name of a law as one of Go, that is not a word of Go, nor one used here.
@@ -616,7 +785,7 @@ func variable(name string) string {
 	runes := []rune(camel(name))
 	runes[0] = unicode.ToLower(runes[0])
 	word := string(runes)
-	if token.IsKeyword(word) || slices.Contains([]string{"t", "f", "rapid", "testing"}, word) {
+	if token.IsKeyword(word) || slices.Contains([]string{"t", "f", "rapid", "testing", "slices", "len"}, word) {
 		return word + "_"
 	}
 	return word

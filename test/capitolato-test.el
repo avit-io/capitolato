@@ -39,6 +39,14 @@
      . "it is (claim NAME TYPE)")
     ("(claim f (→ (→ Nat Nat) Nat))"
      . "an operation takes and gives types with a name")
+    ("(claim f (→ (Maybe Nome) Nat))"
+     . "an operation takes and gives types with a name, or lists of them")
+    ("(claim length (→ Scorta Nat))"
+     . "`length' is a word of Bottega")
+    ("(claim nil Scorta)"
+     . "`nil' is a word of Bottega")
+    ("(claim l (Π ((n Nome) (altri (List Nome))) (≡ (:: altri n) altri)))"
+     . "expected (List (List Nome)), found Nome")
     ("(define x 1)"
      . "it is (claim NAME TYPE)")
     ("(claim l (Π ((s Scorta) (s Scorta)) (≡ 0 0)))"
@@ -173,6 +181,26 @@ Of what is supposed it is the other way round."
             ("(claim l (Π ((s Scorta)) (→ (≡ s s) (Π ((n Nome)) (→ (≡ n n) (≡ 0 0))))))"
              "(claim l (Π ((s Scorta) (n Nome)) (→ (≡ s s) (≡ n n) (≡ 0 0))))"))))
 
+(ert-deftest capitolato-reads-lists ()
+  "A list is a type wherever there is one, and what is written of it is one list."
+  (let ((said (lambda (law)
+                (alist-get 'uguali (seq-elt (capitolato-test-laws (concat "(claim elenco (→ Scorta (List Nome))) " law)) 0))))
+        (named (lambda (name) `((nome . ,name)))))
+    (seq-do (pcase-lambda (`(,text ,data))
+              (ert-info (text :prefix "Of: ")
+                (should (equal (seq-elt (funcall said (format "(claim l (Π ((s Scorta) (n Nome) (m Nome) (altri (List Nome))) (≡ (elenco s) %s)))" text)) 1)
+                               data))))
+            `(("nil" ((lista . [])))
+              ("(list n m)" ((lista . [,(funcall named "n") ,(funcall named "m")])))
+              ("(:: n (:: m nil))" ((lista . [,(funcall named "n") ,(funcall named "m")])))
+              ("(:: n altri)" ((op . "++") (di . [((lista . [,(funcall named "n")])) ,(funcall named "altri")])))
+              ("(++ altri (list n))" ((op . "++") (di . [,(funcall named "altri") ((lista . [,(funcall named "n")]))])))))
+    (let ((law (seq-elt (capitolato-test-laws
+                         "(claim l (Π ((q (List (List Nat)))) (Σ (List Nome) (λ (p) (≡ (length p) (length q))))))")
+                        0)))
+      (should (equal (alist-get 'per-ogni law) [["q" ((lista . ((lista . "Nat"))))]]))
+      (should (equal (alist-get 'tipo (seq-elt (alist-get 'dati law) 0)) '((lista . "Nome")))))))
+
 (ert-deftest capitolato-gives-the-first-version-that-can-say-the-laws ()
   "Who reads only the laws said as they were at first, reads what it always read."
   (let ((version (lambda (text) (alist-get 'capitolato (capitolato-test-says text)))))
@@ -184,6 +212,8 @@ Of what is supposed it is the other way round."
               "(claim l (Π ((s Scorta) (n Nome)) (¬ (≡ (quanto s n) 0))))"
               "(claim l (Π ((s Scorta)) (→ (Π ((n Nome)) (≡ (quanto s n) 0)) (≡ s s))))"
               "(claim l (Π ((s Scorta)) (× (≡ s s) (≡ s s))))"
+              "(claim elenco (→ Scorta (List Nome)))"
+              "(claim l (Π ((p (List Nome))) (≡ 0 0)))"
               "(claim l (≡ 0 0))"))))
 
 (defconst capitolato-test-design
