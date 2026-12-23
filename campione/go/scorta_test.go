@@ -35,6 +35,37 @@ func (nostro) CopiaScorta(m *Magazzino) *Magazzino {
 	return &Magazzino{registro: slices.Clone(m.registro)}
 }
 
+func (n nostro) Nomi(m *Magazzino) []Codice { return n.nomi(m) }
+
+func (n nostro) UnoDiOgnuno(m *Magazzino, nomi []Codice) *Magazzino {
+	for _, c := range nomi {
+		n.Carica(m, c, 1)
+	}
+	return m
+}
+
+// Mossa è ciò che c'è da fare per un codice. Se i pezzi sono zero, è un avviso.
+type Mossa struct {
+	Cosa  Codice
+	Pezzi int
+}
+
+func (nostro) Avvisa(c Codice) Mossa { return Mossa{Cosa: c} }
+
+func (nostro) Ordina(c Codice, q int) Mossa { return Mossa{Cosa: c, Pezzi: q} }
+
+func (n nostro) DaFare(m *Magazzino, c Codice) []Mossa {
+	if n.Presente(m, c) {
+		return nil
+	}
+	return []Mossa{n.Avvisa(c), n.Ordina(c, 10)}
+}
+
+func (nostro) UgualiMossa(una, altra Mossa) bool { return una == altra }
+
+func (n nostro) CasoPrimi() *rapid.Generator[[]Codice] { return rapid.SliceOfN(n.CasoNome(), 0, 5) }
+func (n nostro) CasoAltri() *rapid.Generator[[]Codice] { return n.CasoPrimi() }
+
 // nomi sono quelli che ci sono, nell'ordine in cui sono stati registrati.
 func (n nostro) nomi(m *Magazzino) []Codice {
 	var nomi []Codice
@@ -59,6 +90,16 @@ func (n nostro) NomeSeNienteCÈÈVuota(m *Magazzino) Codice {
 
 func (n nostro) ScortaUnaConDueCose() *Magazzino {
 	return n.Carica(n.Carica(n.Nuova(), Codice{Reparto: 1, Numero: 1}, 3), Codice{Reparto: 2, Numero: 1}, 5)
+}
+
+func (n nostro) PrimaDiLuiChiCÈÈInElenco(m *Magazzino, c Codice) []Codice {
+	nomi := n.nomi(m)
+	return nomi[:max(0, slices.Index(nomi, c))]
+}
+
+func (n nostro) DopoDiLuiChiCÈÈInElenco(m *Magazzino, _ Codice, prima []Codice) []Codice {
+	nomi := n.nomi(m)
+	return nomi[min(len(nomi), len(prima)+1):]
 }
 
 func (n nostro) NomeUnaConDueCose(m *Magazzino) Codice { return n.nomi(m)[0] }
@@ -118,6 +159,27 @@ type maiVuota struct{ nostro }
 
 func (maiVuota) Vuota(*Magazzino) bool { return false }
 
+type alContrario struct{ nostro }
+
+func (n alContrario) DaFare(m *Magazzino, c Codice) []Mossa {
+	mosse := n.nostro.DaFare(m, c)
+	slices.Reverse(mosse)
+	return mosse
+}
+
+type saltaUno struct{ nostro }
+
+func (n saltaUno) Nomi(m *Magazzino) []Codice {
+	nomi := n.nomi(m)
+	return nomi[:max(0, len(nomi)-1)]
+}
+
+type soloIlPrimo struct{ nostro }
+
+func (n soloIlPrimo) UnoDiOgnuno(m *Magazzino, nomi []Codice) *Magazzino {
+	return n.nostro.UnoDiOgnuno(m, nomi[:min(1, len(nomi))])
+}
+
 // Qui il programma è giusto, ed è rotto ciò che gli sta intorno.
 
 type nomeSbagliato struct{ nostro }
@@ -150,6 +212,12 @@ func TestScorta(t *testing.T) {
 		leggi.Prova(t, sempre{})
 	case "mai-vuota":
 		leggi.Prova(t, maiVuota{})
+	case "al-contrario":
+		leggi.Prova(t, alContrario{})
+	case "salta-uno":
+		leggi.Prova(t, saltaUno{})
+	case "solo-il-primo":
+		leggi.Prova(t, soloIlPrimo{})
 	case "nome-sbagliato":
 		leggi.Prova(t, nomeSbagliato{})
 	case "casi-poveri":

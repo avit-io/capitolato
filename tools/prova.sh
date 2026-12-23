@@ -55,6 +55,11 @@ for language in go haskell elisp; do
   # Of two things in one law, it says which.
   try $language non-toglie   togliere-toglie-solo-quello/1
   try $language toglie-tutto togliere-toglie-solo-quello/2
+  # Lists: the order of what is to be done, what is in one, and how long it is.
+  try $language al-contrario  se-manca-si-avvisa-e-poi-si-ordina
+  try $language salta-uno     chi-c-è-è-in-elenco
+  try $language salta-uno     un-nome-nuovo-allunga-l-elenco
+  try $language solo-il-primo in-due-volte-è-lo-stesso
   # The program is right, and what is given is not; or no case is one of which the law speaks.
   try $language nome-sbagliato se-non-è-vuota-qualcosa-c-è
   try $language casi-poveri    tolto-è-zero
@@ -63,9 +68,10 @@ for language in go haskell elisp; do
 done
 
 # Names that a language wants for itself, laws without types, values of the model compared, every
-# word that a law is said with: what is written is at least a program.
+# word that a law is said with, lists: what is written is at least a program.
 # And so are the specifications of the site, read out of their pages.
 for file in test/nomi.capitolato test/uguali.capitolato test/parole.capitolato \
+  test/liste.capitolato \
   sito/01-cominciare.org sito/02-regole.org; do
   spec="$(basename "${file%.*}")"
   there="$work/$spec"

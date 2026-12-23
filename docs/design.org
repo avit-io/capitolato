@@ -121,11 +121,31 @@ Una legge si dice con le parole che in Bottega dicono che cosa è vero: =Π=, =�
 =¬=, =×=, =Either= e =≡=, una dentro l'altra come serve. La più comune resta un =Π=, zero
 o più condizioni, e un'uguaglianza. Le parole che non sono del modello sono
 quelle che ogni linguaggio ha: i numeri, =true=, =false= e =+=, con i tipi =Nat= e
-=Bool=.
+=Bool=; e le liste, =(List T)= ovunque sta un tipo, con =nil=, =::=, =list=, =++= e =length=.
+Sono i nomi di Bottega, e nessuno li può dichiarare suoi.
 
-Non ci sono ancora =List=, =Maybe=, le relazioni =(→ Scorta Nome Type)=, e =So=. Bottega le
+Non ci sono ancora =Every=, =map= e le altre funzioni sulle liste, =Maybe=, le relazioni
+=(→ Scorta Nome Type)=, e =So=. Bottega le
 accetta, perché per lui hanno senso: le rifiuta Capitolato, e dice dove. L'uguaglianza fra
 due funzioni si dice dei loro risultati.
+
+** Che cosa succede, e in quale ordine
+
+Una legge parla di valori, e un effetto non lo è. Lo è però *ciò che c'è da fare*:
+un'operazione che dà una lista di mosse, senza farle. Allora l'ordine è l'ordine della lista:
+
+#+begin_src racket
+(claim da-fare (→ Scorta Nome (List Mossa)))
+
+(claim se-manca-si-avvisa-e-poi-si-ordina
+  (Π ((scorta Scorta) (nome Nome))
+    (→ (≡ (presente scorta nome) false)
+       (≡ (da-fare scorta nome)
+          (list (avvisa nome) (ordina nome 10))))))
+#+end_src
+
+È una pretesa sul programma, e va scelta da chi lo commissiona: prima si decide che cosa fare,
+poi lo si fa. Che poi le mosse si facciano davvero, la legge non lo sa.
 
 ** Chi sceglie un nome
 
@@ -220,6 +240,9 @@ danno. Da lì il traduttore sa che cosa il progetto deve fornire.
   - =dati=, ciò che dà il progetto. ={"dato": "camera", "tipo": "Camera", "smentisce": false,
     "da": ["albergo"], "dopo": 1}= si chiede da =albergo=, dopo la prima condizione;
   - =parte=, il numero, se una legge sono più prove;
+  - le liste: ={"lista": "Mossa"}= dove sta un tipo, e ={"lista": […]}= dove sta un valore, con le
+    operazioni =++= e =length=. =(:: a altri)= è =++= di una lista di uno: un traduttore non ha
+    bisogno di =::=;
   - =non=, =e=, =o=, =vero=, e =se= con =allora=, dove si dice qualcosa. Lì dentro nessun nome si
     lega più: un traduttore pesca, chiede, e confronta.
 
@@ -300,6 +323,9 @@ func (nostro) Metti(m *Magazzino, c Codice, q int) *Magazzino {
 *I casi si pescano dal modello.* Se il progetto ha già un modo di costruire un
 magazzino per i suoi test, =CasoScorta= è quello. Non se ne tiene un secondo.
 
+Una lista la pesca il progetto con il nome che ha nella legge, =CasoPrimi=, come un numero:
+«lista di mosse» non dice quali mosse stanno bene insieme.
+
 *Ciò che una legge dice che c'è* è una funzione con il nome della cosa e quello della legge,
 =CameraSeNonÈAlCompletoCÈPosto(albergo Albergo) Camera=. Il file generato dice che cosa deve
 dare.
@@ -341,8 +367,8 @@ repository: se sono diversi, fallisce.
 - *Il caso che conta lo sceglie una persona.* Se ne dimentica uno, nessuno lo dice.
 - *La fornitura può mentire.* È lei a dire che cosa vuol dire =quanto= nel
   modello: è corta apposta, e la rilegge una persona.
-- Di effetti, ordine e tempi si parla solo se il modello li ha come valori, con parole sue.
-  Di concorrenza no.
+- Di effetti si parla come di mosse da fare, e dell'ordine come di una lista. Che siano fatte, e
+  di concorrenza e tempi, no.
 - Se si sa che una cosa c'è, e non la si sa calcolare, quella legge non si prova.
 - Le funzioni di Bottega che servono sono pensate per i suoi moduli: se
   cambiano, Capitolato si rompe. Si fissa la revisione.
@@ -356,8 +382,8 @@ repository: se sono diversi, fallisce.
    dieci. Forse la dice l'intermedio.
 3. *L'uguaglianza in Emacs Lisp.* È sempre =equal=, che non vede le proprietà di un testo.
    In Go, dove serve, la dà il progetto.
-4. *Le altre parole di Bottega*: =List= per prima, perché l'ordine di ciò che succede è una
-   lista.
+4. *Le altre parole di Bottega*: =Every= per prima, «di ogni cosa nella lista». Oggi si dice con
+   un =Σ= di ciò che viene prima e di ciò che viene dopo, e solo per dire che una cosa c'è.
 5. *Il testimone in Emacs Lisp.* Quando una legge cade, Go e Haskell lo mostrano; Sinopia
    mostra solo i casi.
 
