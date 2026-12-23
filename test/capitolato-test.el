@@ -65,7 +65,7 @@
              (bottega-error (nth 1 problem))))))
 
 (ert-deftest capitolato-gives-a-law-as-data ()
-  (should (equal (json-serialize
+  (should (equal (capitolato-json
                   (capitolato-read "(claim N Type) (claim q (→ N Nat)) (claim l (Π ((n N) (m N)) (→ (¬ (≡ n m)) (≡ (q n) (+ (q m) 1)))))
 (capita l (Π ((n N)) (≡ (q n) 2)))" "prova"))
                  (concat "{\"capitolato\":1,\"specifica\":\"prova\",\"tipi\":[\"N\"],"

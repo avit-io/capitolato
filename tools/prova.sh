@@ -3,7 +3,7 @@
 # and does each of the broken ones fail, in every language, by the law that is about it?
 set -eu
 cd "$(dirname "$0")/.."
-export LANG=C.UTF-8 GOFLAGS=-mod=mod GOPROXY=off GOTOOLCHAIN=local
+export LC_ALL=C.UTF-8 GOFLAGS=-mod=mod GOPROXY=off GOTOOLCHAIN=local
 work="$(pwd)/_build/prova"
 rm -rf "$work"
 
@@ -11,6 +11,10 @@ tools/genera.sh "$work/campione"
 for file in scorta.json go/leggi/scorta.go haskell/Leggi.hs elisp/scorta-leggi.el; do
   diff -u "campione/$file" "$work/campione/$file" || { echo "campione/$file is not what is written today: make campione"; exit 1; }
 done
+# Whatever the language of who runs it.
+LC_ALL=C bin/capitolato campione/scorta.capitolato | cmp - campione/scorta.json
+LC_ALL=C "$EMACS" --batch -Q -l traduttori/elisp/capitolato-elisp.el -f capitolato-elisp-main scorta-leggi \
+  < campione/scorta.json | cmp - campione/elisp/scorta-leggi.el
 echo "campione: what is generated is current"
 
 # A program of each language, that leaves with 0 if every law holds.

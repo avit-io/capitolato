@@ -205,7 +205,8 @@ I casi sono quelli di LAW di cui la legge parla, secondo SPEAKS-P.\"
 (defun capitolato-elisp-main ()
   "Write the file named on the command line, from the data on the standard input."
   (let ((name (car command-line-args-left))
-        (coding-system-for-read 'utf-8))
+        (coding-system-for-read 'utf-8)
+        (locale-coding-system 'utf-8))
     (setq command-line-args-left nil)
     (princ (capitolato-elisp-write
             (with-temp-buffer

@@ -205,12 +205,21 @@ CLAIMED is that of `capitolato--term'."
   (capitolato--data name (capitolato--sensible
                           (seq-map #'capitolato--form (bottega-read-forms text name)))))
 
+(defun capitolato-json (data)
+  "DATA, of a specification, as a text of JSON."
+  (let ((text (json-serialize data)))
+    ;; Some versions of Emacs give its bytes, and others its letters.
+    (if (multibyte-string-p text) text (decode-coding-string text 'utf-8))))
+
 (defun capitolato-main ()
-  "Write the data of the specification in the file on the command line, as JSON."
-  (let ((file (car command-line-args-left)))
+  "Write the data of the specification in the file on the command line, as JSON.
+What is read and written is UTF-8, whatever the language of who runs it."
+  (let ((file (car command-line-args-left))
+        (coding-system-for-read 'utf-8)
+        (locale-coding-system 'utf-8))
     (setq command-line-args-left nil)
     (condition-case problem
-        (princ (concat (json-serialize
+        (princ (concat (capitolato-json
                         (capitolato-read (with-temp-buffer (insert-file-contents file) (buffer-string))
                                          (file-name-nondirectory file)))
                        "\n"))

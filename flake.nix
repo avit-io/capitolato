@@ -63,8 +63,8 @@
         # The program, as one finds it.
         program = pkgs.runCommand "capitolato-program" { nativeBuildInputs = [ self.packages.${system}.default ]; } ''
           export HOME=$TMPDIR
-          capitolato ${./campione/scorta.capitolato} > scorta.json
-          diff scorta.json ${./campione/scorta.json}
+          cp ${./campione}/scorta.capitolato .
+          capitolato scorta.capitolato | diff - ${./campione}/scorta.json
           touch $out
         '';
       };
