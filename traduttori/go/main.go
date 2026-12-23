@@ -10,6 +10,9 @@
 //
 // The cases for which the conditions of a law do not hold are skipped, and rapid fails if those
 // that are left are less than one in ten: a law is not green because nothing was tried.
+//
+// What a law says that there is, the project gives, from what the law has already.  Nobody looks
+// for it: the test asks for it, and tries it.
 package main
 
 import (
@@ -40,17 +43,36 @@ type Op struct {
 	Gives string   `json:"dà"`
 }
 
+// Law is one thing to try: Part says which, if its claim says more than one.
 type Law struct {
 	Name   string      `json:"legge"`
+	Part   int         `json:"parte"`
 	ForAll [][2]string `json:"per-ogni"`
-	If     []Condition `json:"se"`
-	Equal  [2]Term     `json:"uguali"`
+	If     []Formula   `json:"se"`
+	Given  []Given     `json:"dati"`
+	Formula
 }
 
-// Condition is one of the two.
-type Condition struct {
-	Equal     *[2]Term `json:"uguali"`
-	Different *[2]Term `json:"diversi"`
+// Given is what the project gives, From other names, after so many conditions.  It is what the law
+// says that there is; or, if Against, one of which it is not true what the law supposes of every one.
+type Given struct {
+	Name    string   `json:"dato"`
+	Type    string   `json:"tipo"`
+	Against bool     `json:"smentisce"`
+	From    []string `json:"da"`
+	After   int      `json:"dopo"`
+}
+
+// Formula is one of these.
+type Formula struct {
+	Equal     *[2]Term  `json:"uguali"`
+	Different *[2]Term  `json:"diversi"`
+	Not       *Formula  `json:"non"`
+	When      []Formula `json:"se"`
+	Then      *Formula  `json:"allora"`
+	And       []Formula `json:"e"`
+	Or        []Formula `json:"o"`
+	Sure      *bool     `json:"vero"`
 }
 
 // Term is a name, a value (a number or a boolean), or an operation of terms.
@@ -75,7 +97,7 @@ func run(in io.Reader, out io.Writer, pkg string) error {
 	if err := json.NewDecoder(in).Decode(&spec); err != nil {
 		return err
 	}
-	if spec.Version != 1 {
+	if spec.Version != 1 && spec.Version != 2 {
 		return fmt.Errorf("version %d is not known", spec.Version)
 	}
 	text, err := spec.write(pkg)
@@ -111,6 +133,25 @@ func (s Spec) write(pkg string) ([]byte, error) {
 	for _, c := range s.cases() {
 		p("%s() *rapid.Generator[%s]", c[0], goType(c[1]))
 	}
+	given := map[string]bool{}
+	for _, l := range s.Laws {
+		for _, g := range l.Given {
+			if given[l.gives(g)] {
+				continue
+			}
+			if len(given) == 0 {
+				p("\n// Ciò che una legge dice che c'è, lo dà il progetto. Il test non lo cerca: lo prova.")
+				p("// Da qui non si cambia ciò che si riceve, e non lo si dà indietro: semmai una copia.")
+			}
+			given[l.gives(g)] = true
+			from := make([]string, len(g.From))
+			for i, name := range g.From {
+				from[i] = variable(name) + " " + goType(s.typeOf(l, Term{Name: name}))
+			}
+			p("\n// %s", l.asks(g))
+			p("%s(%s) %s", l.gives(g), strings.Join(from, ", "), goType(g.Type))
+		}
+	}
 	for i, t := range s.copied() {
 		if i == 0 {
 			p("\n// Uguale a quello che riceve; cambiare l'uno non cambia l'altro.")
@@ -128,7 +169,7 @@ func (s Spec) write(pkg string) ([]byte, error) {
 	p("// Prova prova ogni legge di %s.", s.Name)
 	p("func Prova%s(t *testing.T, f Fornito%s) {", s.params(), brackets(s.Types))
 	for _, l := range s.Laws {
-		p("t.Run(%q, func(t *testing.T) { prova%s(t, f) })", l.Name, camel(l.Name))
+		p("t.Run(%q, func(t *testing.T) { prova%s(t, f) })", l.title(), camel(l.title()))
 	}
 	p("}")
 
@@ -140,22 +181,43 @@ func (s Spec) write(pkg string) ([]byte, error) {
 
 func (s Spec) writeLaw(p printer, l Law) {
 	w := writer{s, l, s.changedTwice(l)}
-	first, then := l.Equal[0], l.Equal[1]
-	if s.changes(first) && !s.changes(then) {
-		first, then = then, first
-	}
 
-	p("\nfunc prova%s%s(t *testing.T, f Fornito%s) {", camel(l.Name), s.params(), brackets(s.Types))
+	p("\nfunc prova%s%s(t *testing.T, f Fornito%s) {", camel(l.title()), s.params(), brackets(s.Types))
 	p("rapid.Check(t, func(t *rapid.T) {")
 	for _, v := range l.ForAll {
 		if l.uses(v[0]) {
 			p("%s := f.%s().Draw(t, %q)", variable(v[0]), caseOf(s, v), v[0])
 		}
 	}
-	for _, c := range l.If {
-		p("if %s {\nt.Skip(\"la legge non ne parla\")\n}", w.fails(c))
+	speaks := func(conditions []Formula) {
+		for _, c := range conditions {
+			p("if %s {\nt.Skip(\"la legge non ne parla\")\n}", w.fails(c))
+		}
 	}
+	tried := 0
+	for _, g := range l.Given {
+		speaks(l.If[tried:g.After])
+		tried = g.After
+		from := make([]string, len(g.From))
+		for i, name := range g.From {
+			from[i] = variable(name)
+		}
+		p("%s := f.%s(%s)", variable(g.Name), l.gives(g), strings.Join(from, ", "))
+		p("t.Logf(%s, %s)", quote(g.Name+", che dà il progetto: %v"), variable(g.Name))
+	}
+	speaks(l.If[tried:])
 	p("")
+
+	if !l.atom() {
+		p("if %s {", w.fails(l.Formula))
+		p("t.Fatal(%s)", quote("non vale: "+w.says(l.Formula)))
+		p("}\n})\n}")
+		return
+	}
+	first, then := l.sides()[0], l.sides()[1]
+	if s.changes(first) && !s.changes(then) {
+		first, then = then, first
+	}
 
 	// What is not a name or a value gets a name, that says when it is read.
 	names := [2]string{"uno", "altro"}
@@ -174,6 +236,8 @@ func (s Spec) writeLaw(p printer, l Law) {
 			sides[i] = name
 		case side.Name != "":
 			said, args = append(said, sides[i]+" è %v"), append(args, sides[i])
+		case l.Different != nil:
+			said = append(said, "e non doveva essere "+sides[i])
 		default:
 			said = append(said, "e doveva essere "+sides[i])
 		}
@@ -181,7 +245,10 @@ func (s Spec) writeLaw(p printer, l Law) {
 	if first.Value != nil {
 		slices.Reverse(said)
 	}
-	p("if %s {", w.compare(sides[1], sides[0], then, first, true))
+	if l.Different != nil && len(args) == 2 {
+		said = append(said, "e non dovevano essere uguali")
+	}
+	p("if %s {", w.compare(sides[1], sides[0], then, first, l.Different == nil))
 	p("t.Fatalf(%s)", strings.Join(append([]string{quote(strings.Join(said, ", "))}, args...), ", "))
 	p("}\n})\n}")
 }
@@ -213,12 +280,18 @@ func (s Spec) changed(t Term) []string {
 
 func (s Spec) changes(t Term) bool { return len(s.changed(t)) > 0 }
 
-// changedTwice are the names that l gives away more than once.
+// changedTwice are the names that l gives away, and needs again: more than once at its end, or in
+// what does not end it, for something else comes after.
 func (s Spec) changedTwice(l Law) []string {
 	var all, twice []string
-	for _, t := range l.terms() {
+	for _, f := range l.If {
+		for _, t := range f.terms() {
+			twice = append(twice, s.changed(t)...)
+		}
+	}
+	for _, t := range l.Formula.terms() {
 		for _, name := range s.changed(t) {
-			if slices.Contains(all, name) {
+			if slices.Contains(all, name) || !l.atom() {
 				twice = append(twice, name)
 			}
 			all = append(all, name)
@@ -240,24 +313,85 @@ func (s Spec) copied() []string {
 	return types
 }
 
+// title is the name of l, with its part.
+func (l Law) title() string {
+	if l.Part > 0 {
+		return fmt.Sprintf("%s/%d", l.Name, l.Part)
+	}
+	return l.Name
+}
+
+// gives is what the project gives g with: the same for every part of a law.
+func (l Law) gives(g Given) string { return camel(g.Name) + camel(l.Name) }
+
+// asks says what g is, to who has to give it.
+func (l Law) asks(g Given) string {
+	if g.Against {
+		return fmt.Sprintf("«%s» suppone qualcosa di ogni %s: qui, uno di cui non è vero, se c'è.", l.Name, g.Name)
+	}
+	return fmt.Sprintf("«%s» dice che c'è: %s.", l.Name, g.Name)
+}
+
 func (l Law) terms() []Term {
-	terms := l.Equal[:]
+	terms := l.Formula.terms()
 	for _, c := range l.If {
-		sides := c.sides()
-		terms = append(slices.Clone(terms), sides[0], sides[1])
+		terms = append(terms, c.terms()...)
 	}
 	return terms
 }
 
-func (c Condition) sides() [2]Term {
-	if c.Different != nil {
-		return *c.Different
-	}
-	return *c.Equal
+// uses tells whether l names again a case: in what it says, or to have something given.
+func (l Law) uses(name string) bool {
+	return slices.ContainsFunc(l.terms(), func(t Term) bool { return t.uses(name) }) ||
+		slices.ContainsFunc(l.Given, func(g Given) bool { return slices.Contains(g.From, name) })
 }
 
-func (l Law) uses(name string) bool {
-	return slices.ContainsFunc(l.terms(), func(t Term) bool { return t.uses(name) })
+// bound are the names of l, (NAME, TYPE): its cases, and what is given.
+func (l Law) bound() [][2]string {
+	bound := slices.Clone(l.ForAll)
+	for _, g := range l.Given {
+		bound = append(bound, [2]string{g.Name, g.Type})
+	}
+	return bound
+}
+
+// atom tells whether f is that two things are the same, or that they are not.
+func (f Formula) atom() bool { return f.Equal != nil || f.Different != nil }
+
+// sides are the two things that f, an atom, compares.
+func (f Formula) sides() [2]Term {
+	if f.Different != nil {
+		return *f.Different
+	}
+	return *f.Equal
+}
+
+// atoms are the comparisons in f.
+func (f Formula) atoms() []Formula {
+	if f.atom() {
+		return []Formula{f}
+	}
+	inside := slices.Concat(f.When, f.And, f.Or)
+	for _, it := range []*Formula{f.Then, f.Not} {
+		if it != nil {
+			inside = append(inside, *it)
+		}
+	}
+	var atoms []Formula
+	for _, it := range inside {
+		atoms = append(atoms, it.atoms()...)
+	}
+	return atoms
+}
+
+// terms are those that f compares.
+func (f Formula) terms() []Term {
+	var terms []Term
+	for _, a := range f.atoms() {
+		sides := a.sides()
+		terms = append(terms, sides[0], sides[1])
+	}
+	return terms
 }
 
 func (t Term) uses(name string) bool {
@@ -292,10 +426,79 @@ func (w writer) term(t Term) string {
 	}
 }
 
-// fails says that c does not hold.
-func (w writer) fails(c Condition) string {
-	sides := c.sides()
-	return w.compare(w.term(sides[0]), w.term(sides[1]), sides[0], sides[1], c.Different == nil)
+// fails says that f does not hold.
+func (w writer) fails(f Formula) string {
+	said, _ := w.holds(f, true)
+	return said
+}
+
+// holds says that f holds, or, if not, that it does not; and whether what it says is more things
+// joined, that want brackets inside another.  To say that something does not hold, each thing in
+// it is turned into its contrary, and « and » into « or ».
+func (w writer) holds(f Formula, not bool) (string, bool) {
+	// All the parts, or one: those in nots turned into their contrary.
+	joined := func(all bool, nots, parts []Formula) (string, bool) {
+		var said []string
+		for i, part := range slices.Concat(nots, parts) {
+			it, more := w.holds(part, not != (i < len(nots)))
+			if more {
+				it = "(" + it + ")"
+			}
+			said = append(said, it)
+		}
+		with := " || "
+		if all != not {
+			with = " && "
+		}
+		return strings.Join(said, with), len(said) > 1
+	}
+	switch {
+	case f.atom():
+		sides := f.sides()
+		return w.compare(w.term(sides[0]), w.term(sides[1]), sides[0], sides[1], (f.Different != nil) != not), false
+	case f.Not != nil:
+		return w.holds(*f.Not, !not)
+	case f.Then != nil:
+		// If these then that: one of these does not hold, or that does.
+		return joined(false, f.When, []Formula{*f.Then})
+	case len(f.And) > 0:
+		return joined(true, nil, f.And)
+	case len(f.Or) > 0:
+		return joined(false, nil, f.Or)
+	default:
+		return fmt.Sprint(f.Sure != nil && *f.Sure != not), false
+	}
+}
+
+// says is f as it reads, for who has to see what did not hold.
+func (w writer) says(f Formula) string {
+	each := func(parts []Formula, with string) string {
+		said := make([]string, len(parts))
+		for i, part := range parts {
+			said[i] = w.says(part)
+		}
+		return strings.Join(said, with)
+	}
+	switch {
+	case f.atom():
+		is := " è "
+		if f.Different != nil {
+			is = " non è "
+		}
+		sides := f.sides()
+		plain := writer{w.spec, w.law, nil}
+		return plain.term(sides[0]) + is + plain.term(sides[1])
+	case f.Not != nil:
+		return "non (" + w.says(*f.Not) + ")"
+	case f.Then != nil:
+		return "(se " + each(f.When, " e ") + " allora " + w.says(*f.Then) + ")"
+	case len(f.And) > 0:
+		return "(" + each(f.And, " e ") + ")"
+	case len(f.Or) > 0:
+		return "(" + each(f.Or, " o ") + ")"
+	default:
+		return fmt.Sprint(f.Sure != nil && *f.Sure)
+	}
 }
 
 // compare says that a and b, written from x and y, are the same, or that they are not.
@@ -330,8 +533,12 @@ func (s Spec) made(t string) bool {
 // compared tells whether some law compares two values of the type t.
 func (s Spec) compared(t string) bool {
 	return slices.ContainsFunc(s.Laws, func(l Law) bool {
-		return s.typeOf(l, l.Equal[0]) == t ||
-			slices.ContainsFunc(l.If, func(c Condition) bool { return s.typeOf(l, c.sides()[0]) == t })
+		for _, f := range append(slices.Clone(l.If), l.Formula) {
+			if slices.ContainsFunc(f.atoms(), func(a Formula) bool { return s.typeOf(l, a.sides()[0]) == t }) {
+				return true
+			}
+		}
+		return false
 	})
 }
 
@@ -356,7 +563,7 @@ func brackets(names []string) string {
 }
 
 func (s Spec) typeOf(l Law, t Term) string {
-	for _, v := range l.ForAll {
+	for _, v := range l.bound() {
 		if v[0] == t.Name {
 			return v[1]
 		}
@@ -386,9 +593,9 @@ func caseOf(s Spec, v [2]string) string {
 	return "Caso" + camel(v[0])
 }
 
-// free is name, if no case of l has it already.
+// free is name, if nothing in l has it already.
 func free(l Law, name string) string {
-	if slices.ContainsFunc(l.ForAll, func(v [2]string) bool { return variable(v[0]) == name }) {
+	if slices.ContainsFunc(l.bound(), func(v [2]string) bool { return variable(v[0]) == name }) {
 		return free(l, name+"Valore")
 	}
 	return name

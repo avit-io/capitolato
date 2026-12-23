@@ -17,12 +17,31 @@ type Fornito[Scorta any, Nome comparable] interface {
 	Togli(Scorta, Nome) Scorta
 	Quanto(Scorta, Nome) int
 	Presente(Scorta, Nome) bool
+	Vuota(Scorta) bool
 
 	CasoNome() *rapid.Generator[Nome]
 	CasoScorta() *rapid.Generator[Scorta]
 	CasoQuantità() *rapid.Generator[int]
 	CasoPrima() *rapid.Generator[int]
 	CasoDopo() *rapid.Generator[int]
+
+	// Ciò che una legge dice che c'è, lo dà il progetto. Il test non lo cerca: lo prova.
+	// Da qui non si cambia ciò che si riceve, e non lo si dà indietro: semmai una copia.
+
+	// «se-non-è-vuota-qualcosa-c-è» dice che c'è: nome.
+	NomeSeNonÈVuotaQualcosaCÈ(scorta Scorta) Nome
+
+	// «se-niente-c-è-è-vuota» suppone qualcosa di ogni nome: qui, uno di cui non è vero, se c'è.
+	NomeSeNienteCÈÈVuota(scorta Scorta) Nome
+
+	// «una-con-due-cose» dice che c'è: scorta.
+	ScortaUnaConDueCose() Scorta
+
+	// «una-con-due-cose» dice che c'è: nome.
+	NomeUnaConDueCose(scorta Scorta) Nome
+
+	// «una-con-due-cose» dice che c'è: altro.
+	AltroUnaConDueCose(scorta Scorta, nome Nome) Nome
 
 	// Uguale a quello che riceve; cambiare l'uno non cambia l'altro.
 	CopiaScorta(Scorta) Scorta
@@ -40,6 +59,14 @@ func Prova[Scorta any, Nome comparable](t *testing.T, f Fornito[Scorta, Nome]) {
 	t.Run("l-ordine-non-conta", func(t *testing.T) { provaLOrdineNonConta(t, f) })
 	t.Run("assente-è-zero", func(t *testing.T) { provaAssenteÈZero(t, f) })
 	t.Run("messo-è-presente", func(t *testing.T) { provaMessoÈPresente(t, f) })
+	t.Run("se-non-è-vuota-qualcosa-c-è", func(t *testing.T) { provaSeNonÈVuotaQualcosaCÈ(t, f) })
+	t.Run("se-niente-c-è-è-vuota", func(t *testing.T) { provaSeNienteCÈÈVuota(t, f) })
+	t.Run("una-con-due-cose/1", func(t *testing.T) { provaUnaConDueCose1(t, f) })
+	t.Run("una-con-due-cose/2", func(t *testing.T) { provaUnaConDueCose2(t, f) })
+	t.Run("una-con-due-cose/3", func(t *testing.T) { provaUnaConDueCose3(t, f) })
+	t.Run("in-una-nuova-non-c-è-niente", func(t *testing.T) { provaInUnaNuovaNonCÈNiente(t, f) })
+	t.Run("togliere-toglie-solo-quello/1", func(t *testing.T) { provaTogliereToglieSoloQuello1(t, f) })
+	t.Run("togliere-toglie-solo-quello/2", func(t *testing.T) { provaTogliereToglieSoloQuello2(t, f) })
 }
 
 func provaUnaNuovaÈVuota[Scorta any, Nome comparable](t *testing.T, f Fornito[Scorta, Nome]) {
@@ -202,6 +229,125 @@ func provaMessoÈPresente[Scorta any, Nome comparable](t *testing.T, f Fornito[S
 		dopo := f.Presente(f.Metti(scorta, nome, quantità), nome)
 		if !dopo {
 			t.Fatalf("f.Presente(f.Metti(scorta, nome, quantità), nome) è %v, e doveva essere true", dopo)
+		}
+	})
+}
+
+func provaSeNonÈVuotaQualcosaCÈ[Scorta any, Nome comparable](t *testing.T, f Fornito[Scorta, Nome]) {
+	rapid.Check(t, func(t *rapid.T) {
+		scorta := f.CasoScorta().Draw(t, "scorta")
+		if f.Vuota(scorta) {
+			t.Skip("la legge non ne parla")
+		}
+		nome := f.NomeSeNonÈVuotaQualcosaCÈ(scorta)
+		t.Logf("nome, che dà il progetto: %v", nome)
+
+		uno := f.Presente(scorta, nome)
+		if !uno {
+			t.Fatalf("f.Presente(scorta, nome) è %v, e doveva essere true", uno)
+		}
+	})
+}
+
+func provaSeNienteCÈÈVuota[Scorta any, Nome comparable](t *testing.T, f Fornito[Scorta, Nome]) {
+	rapid.Check(t, func(t *rapid.T) {
+		scorta := f.CasoScorta().Draw(t, "scorta")
+		nome := f.NomeSeNienteCÈÈVuota(scorta)
+		t.Logf("nome, che dà il progetto: %v", nome)
+		if f.Presente(scorta, nome) {
+			t.Skip("la legge non ne parla")
+		}
+
+		uno := f.Vuota(scorta)
+		if !uno {
+			t.Fatalf("f.Vuota(scorta) è %v, e doveva essere true", uno)
+		}
+	})
+}
+
+func provaUnaConDueCose1[Scorta any, Nome comparable](t *testing.T, f Fornito[Scorta, Nome]) {
+	rapid.Check(t, func(t *rapid.T) {
+		scorta := f.ScortaUnaConDueCose()
+		t.Logf("scorta, che dà il progetto: %v", scorta)
+		nome := f.NomeUnaConDueCose(scorta)
+		t.Logf("nome, che dà il progetto: %v", nome)
+		altro := f.AltroUnaConDueCose(scorta, nome)
+		t.Logf("altro, che dà il progetto: %v", altro)
+
+		if altro == nome {
+			t.Fatalf("nome è %v, altro è %v, e non dovevano essere uguali", nome, altro)
+		}
+	})
+}
+
+func provaUnaConDueCose2[Scorta any, Nome comparable](t *testing.T, f Fornito[Scorta, Nome]) {
+	rapid.Check(t, func(t *rapid.T) {
+		scorta := f.ScortaUnaConDueCose()
+		t.Logf("scorta, che dà il progetto: %v", scorta)
+		nome := f.NomeUnaConDueCose(scorta)
+		t.Logf("nome, che dà il progetto: %v", nome)
+
+		uno := f.Presente(scorta, nome)
+		if !uno {
+			t.Fatalf("f.Presente(scorta, nome) è %v, e doveva essere true", uno)
+		}
+	})
+}
+
+func provaUnaConDueCose3[Scorta any, Nome comparable](t *testing.T, f Fornito[Scorta, Nome]) {
+	rapid.Check(t, func(t *rapid.T) {
+		scorta := f.ScortaUnaConDueCose()
+		t.Logf("scorta, che dà il progetto: %v", scorta)
+		nome := f.NomeUnaConDueCose(scorta)
+		t.Logf("nome, che dà il progetto: %v", nome)
+		altro := f.AltroUnaConDueCose(scorta, nome)
+		t.Logf("altro, che dà il progetto: %v", altro)
+
+		uno := f.Presente(scorta, altro)
+		if !uno {
+			t.Fatalf("f.Presente(scorta, altro) è %v, e doveva essere true", uno)
+		}
+	})
+}
+
+func provaInUnaNuovaNonCÈNiente[Scorta any, Nome comparable](t *testing.T, f Fornito[Scorta, Nome]) {
+	rapid.Check(t, func(t *rapid.T) {
+		nome := f.CasoNome().Draw(t, "nome")
+
+		uno := f.Presente(f.Nuova(), nome)
+		if uno {
+			t.Fatalf("f.Presente(f.Nuova(), nome) è %v, e non doveva essere true", uno)
+		}
+	})
+}
+
+func provaTogliereToglieSoloQuello1[Scorta any, Nome comparable](t *testing.T, f Fornito[Scorta, Nome]) {
+	rapid.Check(t, func(t *rapid.T) {
+		scorta := f.CasoScorta().Draw(t, "scorta")
+		nome := f.CasoNome().Draw(t, "nome")
+
+		dopo := f.Presente(f.Togli(scorta, nome), nome)
+		if dopo {
+			t.Fatalf("f.Presente(f.Togli(scorta, nome), nome) è %v, e doveva essere false", dopo)
+		}
+	})
+}
+
+func provaTogliereToglieSoloQuello2[Scorta any, Nome comparable](t *testing.T, f Fornito[Scorta, Nome]) {
+	rapid.Check(t, func(t *rapid.T) {
+		scorta := f.CasoScorta().Draw(t, "scorta")
+		nome := f.CasoNome().Draw(t, "nome")
+		altro := f.CasoNome().Draw(t, "altro")
+		if nome == altro {
+			t.Skip("la legge non ne parla")
+		}
+		if !f.Presente(scorta, altro) {
+			t.Skip("la legge non ne parla")
+		}
+
+		dopo := f.Presente(f.Togli(scorta, nome), altro)
+		if !dopo {
+			t.Fatalf("f.Presente(f.Togli(scorta, nome), altro) è %v, e doveva essere true", dopo)
 		}
 	})
 }

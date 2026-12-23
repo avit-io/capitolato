@@ -23,11 +23,18 @@ nostro =
     , togli = flip Map.delete
     , quanto = \magazzino nome -> Map.findWithDefault 0 nome magazzino
     , presente = flip Map.member
+    , vuota = Map.null
     , casoNome = unNome
     , casoScorta = Gen.map (Range.linear 0 4) ((,) <$> unNome <*> unaQuantità)
     , casoQuantità = unaQuantità
     , casoPrima = unaQuantità
     , casoDopo = unaQuantità
+    , -- Ciò che le leggi dicono che c'è.
+      nomeSeNonÈVuotaQualcosaCÈ = fst . Map.findMin
+    , nomeSeNienteCÈÈVuota = maybe "viti" fst . Map.lookupMin
+    , scortaUnaConDueCose = Map.fromList [("viti", 3), ("dadi", 5)]
+    , nomeUnaConDueCose = fst . Map.findMin
+    , altroUnaConDueCose = \magazzino _ -> fst (Map.findMax magazzino)
     }
   where
     unNome = Gen.element ["viti", "dadi", "chiodi"] :: Gen String
@@ -41,6 +48,11 @@ rotto = \modo -> case modo of
   "toglie-tutto" -> nostro {togli = \_ _ -> Map.empty}
   "sostituisce" -> nostro {carica = metti nostro}
   "mai" -> nostro {presente = \_ _ -> False}
+  "sempre" -> nostro {presente = \_ _ -> True}
+  "mai-vuota" -> nostro {vuota = const False}
+  -- Qui il programma è giusto, ed è rotto ciò che gli sta intorno.
+  "nome-sbagliato" -> nostro {nomeSeNonÈVuotaQualcosaCÈ = const "bulloni"}
+  "casi-poveri" -> nostro {casoScorta = pure Map.empty}
   _ -> nostro
 
 main :: IO ()

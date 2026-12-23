@@ -53,7 +53,7 @@ bisogno.
 specifica è =Type=, lì è un parametro.
 
 *Quello del progetto* lega le parole della legge al modello, e dice da dove si
-pescano i casi. Qui il modello è un registro di movimenti, che non ha né =metti= né
+pescano i casi. Se una legge [[file:02-regole.org][dice che qualcosa c'è]], dice anche qual è. Qui il modello è un registro di movimenti, che non ha né =metti= né
 =quanto=:
 
 #+begin_src go
@@ -73,7 +73,7 @@ verde e non vale niente. Per questo è corto, e lo rilegge una persona.
 * Anche un traduttore si prova
 
 Nel repository c'è una specifica [[https://github.com/avit-io/capitolato/tree/main/campione][campione]], e per ogni linguaggio un programma giusto
-e cinque rotti apposta. Un traduttore va bene se lascia passare il primo e nessuno
+e altri rotti apposta. Un traduttore va bene se lascia passare il primo e nessuno
 degli altri, e se a cadere è la legge che ne parla:
 
 | Il programma rotto                       | La legge che cade            |
@@ -83,5 +83,10 @@ degli altri, e se a cadere è la legge che ne parla:
 | togliere un nome li toglie tutti         | =togliere-lascia-gli-altri=  |
 | caricare sostituisce, invece di sommare  | =caricare-somma=             |
 | dice sempre che un nome non c'è          | =messo-è-presente=           |
+| dice sempre che un nome c'è              | =in-una-nuova-non-c-è-niente= |
+| non dice mai che la scorta è vuota       | =se-niente-c-è-è-vuota=      |
+
+Cade anche il programma giusto, se il nome dato per «qualcosa c'è» è sbagliato, o se i casi sono
+solo scorte vuote: di quelle le leggi non parlano.
 
 In Go, Haskell ed Emacs Lisp cadono le stesse.

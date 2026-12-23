@@ -13,11 +13,22 @@ data Fornito scorta nome = Fornito
   , togli :: scorta -> nome -> scorta
   , quanto :: scorta -> nome -> Int
   , presente :: scorta -> nome -> Bool
+  , vuota :: scorta -> Bool
   , casoNome :: Gen nome
   , casoScorta :: Gen scorta
   , casoQuantità :: Gen Int
   , casoPrima :: Gen Int
   , casoDopo :: Gen Int
+  , nomeSeNonÈVuotaQualcosaCÈ :: scorta -> nome
+    -- ^ «se-non-è-vuota-qualcosa-c-è» dice che c'è: nome.
+  , nomeSeNienteCÈÈVuota :: scorta -> nome
+    -- ^ «se-niente-c-è-è-vuota» suppone qualcosa di ogni nome: qui, uno di cui non è vero, se c'è.
+  , scortaUnaConDueCose :: scorta
+    -- ^ «una-con-due-cose» dice che c'è: scorta.
+  , nomeUnaConDueCose :: scorta -> nome
+    -- ^ «una-con-due-cose» dice che c'è: nome.
+  , altroUnaConDueCose :: scorta -> nome -> nome
+    -- ^ «una-con-due-cose» dice che c'è: altro.
   }
 
 -- | Ogni legge di scorta.capitolato.
@@ -35,6 +46,14 @@ prova f =
     , ("l-ordine-non-conta", lOrdineNonConta f)
     , ("assente-è-zero", assenteÈZero f)
     , ("messo-è-presente", messoÈPresente f)
+    , ("se-non-è-vuota-qualcosa-c-è", seNonÈVuotaQualcosaCÈ f)
+    , ("se-niente-c-è-è-vuota", seNienteCÈÈVuota f)
+    , ("una-con-due-cose/1", unaConDueCose1 f)
+    , ("una-con-due-cose/2", unaConDueCose2 f)
+    , ("una-con-due-cose/3", unaConDueCose3 f)
+    , ("in-una-nuova-non-c-è-niente", inUnaNuovaNonCÈNiente f)
+    , ("togliere-toglie-solo-quello/1", togliereToglieSoloQuello1 f)
+    , ("togliere-toglie-solo-quello/2", togliereToglieSoloQuello2 f)
     ]
 
 unaNuovaÈVuota :: (Show scorta, Eq nome, Show nome) => Fornito scorta nome -> Property
@@ -116,3 +135,67 @@ messoÈPresente f = withDiscards 1900 . property $ do
   quantità <- forAll (casoQuantità f)
   if quantità /= 0 then pure () else discard
   presente f (metti f scorta nome quantità) nome === True
+
+seNonÈVuotaQualcosaCÈ :: (Show scorta, Eq nome, Show nome) => Fornito scorta nome -> Property
+seNonÈVuotaQualcosaCÈ f = withDiscards 1900 . property $ do
+  scorta <- forAll (casoScorta f)
+  if not (vuota f scorta) then pure () else discard
+  nome <- eval (nomeSeNonÈVuotaQualcosaCÈ f scorta)
+  annotateShow nome
+  presente f scorta nome === True
+
+seNienteCÈÈVuota :: (Show scorta, Eq nome, Show nome) => Fornito scorta nome -> Property
+seNienteCÈÈVuota f = withDiscards 1900 . property $ do
+  scorta <- forAll (casoScorta f)
+  nome <- eval (nomeSeNienteCÈÈVuota f scorta)
+  annotateShow nome
+  if not (presente f scorta nome) then pure () else discard
+  vuota f scorta === True
+
+unaConDueCose1 :: (Show scorta, Eq nome, Show nome) => Fornito scorta nome -> Property
+unaConDueCose1 f = withDiscards 1900 . property $ do
+  scorta <- eval (scortaUnaConDueCose f)
+  annotateShow scorta
+  nome <- eval (nomeUnaConDueCose f scorta)
+  annotateShow nome
+  altro <- eval (altroUnaConDueCose f scorta nome)
+  annotateShow altro
+  nome /== altro
+
+unaConDueCose2 :: (Show scorta, Eq nome, Show nome) => Fornito scorta nome -> Property
+unaConDueCose2 f = withDiscards 1900 . property $ do
+  scorta <- eval (scortaUnaConDueCose f)
+  annotateShow scorta
+  nome <- eval (nomeUnaConDueCose f scorta)
+  annotateShow nome
+  presente f scorta nome === True
+
+unaConDueCose3 :: (Show scorta, Eq nome, Show nome) => Fornito scorta nome -> Property
+unaConDueCose3 f = withDiscards 1900 . property $ do
+  scorta <- eval (scortaUnaConDueCose f)
+  annotateShow scorta
+  nome <- eval (nomeUnaConDueCose f scorta)
+  annotateShow nome
+  altro <- eval (altroUnaConDueCose f scorta nome)
+  annotateShow altro
+  presente f scorta altro === True
+
+inUnaNuovaNonCÈNiente :: (Show scorta, Eq nome, Show nome) => Fornito scorta nome -> Property
+inUnaNuovaNonCÈNiente f = withDiscards 1900 . property $ do
+  nome <- forAll (casoNome f)
+  presente f (nuova f) nome /== True
+
+togliereToglieSoloQuello1 :: (Show scorta, Eq nome, Show nome) => Fornito scorta nome -> Property
+togliereToglieSoloQuello1 f = withDiscards 1900 . property $ do
+  scorta <- forAll (casoScorta f)
+  nome <- forAll (casoNome f)
+  presente f (togli f scorta nome) nome === False
+
+togliereToglieSoloQuello2 :: (Show scorta, Eq nome, Show nome) => Fornito scorta nome -> Property
+togliereToglieSoloQuello2 f = withDiscards 1900 . property $ do
+  scorta <- forAll (casoScorta f)
+  nome <- forAll (casoNome f)
+  altro <- forAll (casoNome f)
+  if nome /= altro then pure () else discard
+  if presente f scorta altro then pure () else discard
+  presente f (togli f scorta nome) altro === True

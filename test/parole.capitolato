@@ -1,0 +1,39 @@
+; Ogni parola con cui si dice una legge, una dentro l'altra, con nomi che un linguaggio vuole per sé,
+; e con ciò che un'operazione può modificare dato a più di una.
+(claim Scorta Type)
+(claim Nome Type)
+(claim nuova    Scorta)
+(claim metti    (→ Scorta Nome Nat Scorta))
+(claim quanto   (→ Scorta Nome Nat))
+(claim presente (→ Scorta Nome Bool))
+
+; Di ognuno, dentro una condizione; e ciò che c'è, di un tipo che un'operazione modifica.
+(claim se-non-c-è-niente-si-può-mettere
+  (Π ((scorta Scorta))
+    (→ (Π ((type Nome)) (≡ (presente scorta type) false))
+       (Σ Scorta (λ (data) (Σ Nome (λ (range)
+         (≡ (presente (metti data range 1) range) true))))))))
+
+; «O», «e», «non», e una freccia che non è all'inizio.
+(claim o-c-è-o-ce-n-è-zero
+  (Π ((scorta Scorta) (nome Nome))
+    (Either (≡ (presente scorta nome) true)
+            (× (¬ (≡ (presente scorta nome) true))
+               (→ (≡ (quanto scorta nome) 0) (¬ (≡ scorta (metti scorta nome 1))))))))
+
+; Ciò che c'è, poi di ognuno, poi ancora ciò che c'è: di numeri, e di ciò che è vero o falso.
+(claim tre-una-dentro-l-altra
+  (Π ((scorta Scorta))
+    (Σ Nome (λ (uno)
+      (Π ((quantità Nat))
+        (Σ Bool (λ (c-è)
+          (≡ (presente (metti scorta uno quantità) uno) c-è))))))))
+
+; Che non c'è, di qualcosa che non è una sola uguaglianza; e una legge di nessun caso.
+(claim non-c-è-chi-ha-tutto-a-zero
+  (¬ (Σ Scorta (λ (t)
+    (× (Π ((f Nome)) (≡ (presente t f) true))
+       (Π ((altro Nome)) (≡ (quanto t altro) 0)))))))
+
+(claim una-nuova-non-è-una-con-qualcosa
+  (Σ Nome (λ (nome) (¬ (≡ nuova (metti nuova nome 1))))))

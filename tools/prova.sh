@@ -36,7 +36,8 @@ try() { # LANGUAGE BROKEN LAW: without BROKEN it passes; with it, it fails, and 
     [ $said = 0 ] || { cat "$work/out"; echo "$1: the right program does not pass"; exit 1; }
   else
     [ $said = 1 ] || { echo "$1: $2 passes"; exit 1; }
-    grep -q "$3" "$work/out" || { cat "$work/out"; echo "$1: $2 does not fail by $3"; exit 1; }
+    # The laws that hold are printed too: this one is among those that do not, or that gave up.
+    grep -Eq "(--- FAIL|✗|⚐|FAILED).*$3" "$work/out" || { cat "$work/out"; echo "$1: $2 does not fail by $3"; exit 1; }
   fi
 }
 for language in go haskell elisp; do
@@ -46,13 +47,26 @@ for language in go haskell elisp; do
   try $language toglie-tutto togliere-lascia-gli-altri
   try $language sostituisce  caricare-somma
   try $language mai          messo-è-presente
-  echo "$language: the right program passes, and the five broken ones do not"
+  # What a law says that there is, the project gives: it does not help a program that is broken.
+  try $language mai          se-non-è-vuota-qualcosa-c-è
+  try $language mai          una-con-due-cose/2
+  try $language sempre       in-una-nuova-non-c-è-niente
+  try $language mai-vuota    se-niente-c-è-è-vuota
+  # Of two things in one law, it says which.
+  try $language non-toglie   togliere-toglie-solo-quello/1
+  try $language toglie-tutto togliere-toglie-solo-quello/2
+  # The program is right, and what is given is not; or no case is one of which the law speaks.
+  try $language nome-sbagliato se-non-è-vuota-qualcosa-c-è
+  try $language casi-poveri    tolto-è-zero
+  try $language casi-poveri    togliere-toglie-solo-quello/2
+  echo "$language: the right program passes, and what is broken on purpose does not"
 done
 
-# Names that a language wants for itself, laws without types, values of the model compared: what is
-# written is at least a program.
-# And so is the specification of the guide, read out of its page.
-for file in test/nomi.capitolato test/uguali.capitolato sito/01-cominciare.org; do
+# Names that a language wants for itself, laws without types, values of the model compared, every
+# word that a law is said with: what is written is at least a program.
+# And so are the specifications of the site, read out of their pages.
+for file in test/nomi.capitolato test/uguali.capitolato test/parole.capitolato \
+  sito/01-cominciare.org sito/02-regole.org; do
   spec="$(basename "${file%.*}")"
   there="$work/$spec"
   tools/genera.sh "$there" "$file"

@@ -17,7 +17,7 @@ Se non ne hai mai scritta una, comincia da [[file:01-cominciare.org][Cominciare]
 
 * Le regole
 
-1. *Ogni nome ha un'origine.* Ha un =claim=, o lo lega un =Π= con il tipo
+1. *Ogni nome ha un'origine.* Ha un =claim=, o lo lega un =Π= o un =Σ= con il tipo
    accanto. Chi legge non deve mai chiedersi che cosa sia =k=.
 2. *I nomi sono parole.* Un tipo è una cosa, un'operazione è un verbo, una domanda
    è ciò che si chiede.
@@ -48,17 +48,70 @@ vogliono un caso su venti; in Go lo decide rapid, che ne vuole circa uno su diec
 Una legge senza condizioni non può accorgersene: vale per tutti i casi, anche se sono
 tutti noiosi. Se uno conta, scrivilo.
 
+* Con quali parole
+
+Quelle con cui Bottega dice che cosa è vero, una dentro l'altra come serve:
+
+| Si scrive          | Si legge                      |
+|--------------------+-------------------------------|
+| =(Π ((x T)) …)=    | per ogni =x=                  |
+| =(Σ T (λ (x) …))=  | esiste un =x=                 |
+| =(→ … …)=          | se… allora                    |
+| =(¬ …)=            | non                           |
+| =(× … …)=          | e                             |
+| =(Either … …)=     | o                             |
+| =(≡ a b)=          | =a= e =b= sono la stessa cosa |
+
+Quasi sempre bastano =Π=, =→= e =≡=.
+
+* Dire che c'è
+
+L'albergo di [[file:01-cominciare.org][Cominciare]]: se non è al completo, una camera libera c'è.
+
+#+begin_src capitolato
+(claim Albergo Type)
+(claim Camera Type)
+
+(claim occupata    (→ Albergo Camera Bool))
+(claim al-completo (→ Albergo Bool))
+
+(claim se-non-è-al-completo-c-è-posto
+  (Π ((albergo Albergo))
+    (→ (≡ (al-completo albergo) false)
+       (Σ Camera (λ (camera)
+         (≡ (occupata albergo camera) false))))))
+#+end_src
+
+Il test non si mette a cercarla. Chi dice che c'è *dice qual è*, e il test guarda se è vero.
+In Go il progetto scrive una funzione:
+
+#+begin_src go
+func (nostro) CameraSeNonÈAlCompletoCÈPosto(a Albergo) Camera { return a.primaLibera() }
+#+end_src
+
+Il test pesca un albergo, chiede la camera, e controlla che sia libera. Se la funzione
+risponde sempre la prima camera, prima o poi esce un albergo in cui la prima è occupata, e il
+test cade.
+
+- *Un rosso ha due colpevoli possibili*: il programma, o la funzione che dà la camera. Non
+  dice che la camera non c'era: dice che non è quella.
+- *Un verde vale come gli altri*: nessun albergo provato l'ha smentita.
+- *Un =Σ= senza niente davanti è un esempio*: il progetto dà una cosa, una sola.
+
+Capita anche il contrario: un «per ogni» fra le condizioni, come «se *nessun* nome c'è, la
+scorta è vuota». Provarli tutti non si può. Il progetto dà un nome che c'è, se ce n'è uno:
+allora la legge di quella scorta non parla.
+
+*Una «e» sono due prove*, ognuna con i suoi casi. Se cade, il numero dice quale.
+
 * Che cosa non può dire
 
-Una legge è un =Π=, zero o più condizioni, e un'uguaglianza. Resta fuori ciò che dei
-casi non possono smentire:
-
-- *«esiste»*: non averlo trovato non vuol dire che non c'è;
-- *che due funzioni sono uguali*: se ne confrontano i risultati;
-- *ciò che non tutti i linguaggi hanno*: ci sono i numeri, =true=, =false= e =+=.
+- *Che due funzioni sono uguali*: se ne confrontano i risultati.
+- *Ciò che non tutti i linguaggi hanno*: ci sono i numeri, =true=, =false= e =+=.
   Il resto è del modello, e si dichiara con un =claim=.
-
-Restano fuori anche concorrenza, tempi ed effetti sul mondo.
+- *Ordine, tempi ed effetti*, a meno che il modello non li abbia come valori: ciò che c'è da
+  fare, invece di ciò che è stato fatto. La concorrenza, no.
+- *Le liste di Bottega*, e le altre sue parole: non ancora.
 
 * Che cosa risponde
 
@@ -67,6 +120,7 @@ Restano fuori anche concorrenza, tempi ed effetti sul mondo.
 | un nome che non c'è                      | =unknown name: nomme=                               |
 | un argomento di troppo                   | =too many arguments in (quanto scorta nome nome)=   |
 | =(≡ (quanto scorta) …)=                  | =`quanto' is not given all it takes=                |
-| una legge che non è un'uguaglianza       | =cases cannot say that this is false=               |
+| una legge che non dice che cosa è vero   | =cases cannot say that this is false=               |
+| due cose con lo stesso nome in una legge | =`camera' is bound already=                         |
 
 Sempre con la riga e la colonna, anche quando la specifica sta in un disegno in Org.

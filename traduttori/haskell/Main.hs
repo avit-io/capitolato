@@ -7,12 +7,16 @@
 --
 -- What it writes knows no type of the project: a type of the specification is a type variable.
 -- Values do not change here, so a law is written as it reads.
+--
+-- What a law says that there is, the project gives, from what the law has already.  Nobody looks
+-- for it: the test asks for it, and tries it.
 module Main (main) where
 
 import Data.Aeson
 import Data.Aeson.Types (Parser)
 import qualified Data.ByteString.Lazy as Bytes
 import Data.Char (isAlphaNum, toLower, toUpper)
+import Data.Foldable (asum)
 import Data.List (intercalate, nub)
 import Data.Maybe (fromMaybe)
 import System.Environment (getArgs)
@@ -23,21 +27,41 @@ data Spec = Spec {specName :: String, types :: [String], ops :: [Op], laws :: [L
 
 data Op = Op {opName :: String, takes :: [String], gives :: String}
 
+-- | One thing to try: its claim can say more than one, and then each has a number.
 data Law = Law
   { lawName :: String
+  , part :: Maybe Int
   , forAlls :: [(String, String)]
-  , conditions :: [Condition]
-  , equal :: (Term, Term)
+  , conditions :: [Formula]
+  , givens :: [Given]
+  , end :: Formula
   }
 
-data Condition = Same Term Term | Different Term Term
+-- | What the project gives, from other names, after so many conditions.  It is what the law says
+-- that there is; or, if against, one of which it is not true what the law supposes of every one.
+data Given = Given
+  { givenName :: String
+  , givenType :: String
+  , against :: Bool
+  , from :: [String]
+  , after :: Int
+  }
+
+data Formula
+  = Same Term Term
+  | Different Term Term
+  | Not Formula
+  | When [Formula] Formula
+  | And [Formula]
+  | Or [Formula]
+  | Sure Bool
 
 data Term = Name String | Count Integer | Truth Bool | Apply String [Term]
 
 instance FromJSON Spec where
   parseJSON = withObject "specification" $ \o -> do
     version <- o .: "capitolato"
-    if version /= (1 :: Int)
+    if version `notElem` [1, 2 :: Int]
       then fail ("version " <> show version <> " is not known")
       else Spec <$> o .: "specifica" <*> o .: "tipi" <*> o .: "operazioni" <*> o .: "leggi"
 
@@ -46,13 +70,32 @@ instance FromJSON Op where
 
 instance FromJSON Law where
   parseJSON = withObject "law" $ \o ->
-    Law <$> o .: "legge" <*> o .: "per-ogni" <*> o .: "se" <*> o .: "uguali"
+    Law
+      <$> o .: "legge"
+      <*> o .:? "parte"
+      <*> o .: "per-ogni"
+      <*> o .: "se"
+      <*> o .:? "dati" .!= []
+      <*> formula o
 
-instance FromJSON Condition where
-  parseJSON = withObject "condition" $ \o ->
-    (o .:? "uguali" :: Parser (Maybe (Term, Term))) >>= \case
-      Just (a, b) -> pure (Same a b)
-      Nothing -> uncurry Different <$> o .: "diversi"
+instance FromJSON Given where
+  parseJSON = withObject "what is given" $ \o ->
+    Given <$> o .: "dato" <*> o .: "tipo" <*> o .: "smentisce" <*> o .: "da" <*> o .: "dopo"
+
+instance FromJSON Formula where
+  parseJSON = withObject "what a law says" formula
+
+formula :: Object -> Parser Formula
+formula o =
+  asum
+    [ uncurry Same <$> o .: "uguali"
+    , uncurry Different <$> o .: "diversi"
+    , Not <$> o .: "non"
+    , When <$> o .: "se" <*> o .: "allora"
+    , And <$> o .: "e"
+    , Or <$> o .: "o"
+    , Sure <$> o .: "vero"
+    ]
 
 instance FromJSON Term where
   parseJSON = withObject "term" $ \o -> do
@@ -91,7 +134,7 @@ module_ name spec =
     , "-- | Lega le parole di " <> specName spec <> " al modello, e dal modello pesca i casi."
     , "data " <> unwords ("Fornito" : map variable (types spec)) <> " = Fornito"
     ]
-      <> fields (map operation (ops spec) <> map drawn (cases spec))
+      <> fields (map operation (ops spec) <> map drawn (cases spec) <> givenFields)
       <> [ ""
          , "-- | Ogni legge di " <> specName spec <> "."
          , "prova :: " <> context spec <> fornito spec <> " -> Group"
@@ -100,7 +143,7 @@ module_ name spec =
          , "    " <> show' (specName spec)
          ]
       <> zipWith
-        (\open law -> "    " <> open <> " (" <> show' (lawName law) <> ", " <> variable (lawName law) <> " f)")
+        (\open law -> "    " <> open <> " (" <> show' (title law) <> ", " <> variable (title law) <> " f)")
         ("[" : repeat ",")
         (laws spec)
       <> ["    ]"]
@@ -108,19 +151,50 @@ module_ name spec =
   where
     operation op = (variable (opName op), intercalate " -> " (map (type_ spec) (takes op <> [gives op])))
     drawn (it, of_) = (it, "Gen " <> type_ spec of_)
-    fields its = zipWith (\open (it, of_) -> "  " <> open <> " " <> it <> " :: " <> of_) ("{" : repeat ",") its <> ["  }"]
+    fields its = concat (zipWith field ("{" : repeat ",") its) <> ["  }"]
+    field open (it, of_) = ("  " <> open <> " " <> it <> " :: " <> of_) : ["    -- ^ " <> said | Just said <- [lookup it asked]]
+    givenFields = nub [(gives' law it, intercalate " -> " (map (type_ spec) (map (typeOfName law) (from it) <> [givenType it]))) | law <- laws spec, it <- givens law]
+    asked = [(gives' law it, asks law it) | law <- laws spec, it <- givens law]
+    typeOfName law it = fromMaybe "" (lookup it (bound law))
 
 writeLaw :: Spec -> Law -> [String]
 writeLaw spec law =
   [ ""
-  , variable (lawName law) <> " :: " <> context spec <> fornito spec <> " -> Property"
-  , variable (lawName law) <> " f = withDiscards " <> show discards <> " . property $ do"
+  , variable (title law) <> " :: " <> context spec <> fornito spec <> " -> Property"
+  , variable (title law) <> " f = withDiscards " <> show discards <> " . property $ do"
   ]
     <> ["  " <> variable it <> " <- forAll (" <> caseOf spec (it, of_) <> " f)" | (it, of_) <- used law]
-    <> ["  if " <> condition it <> " then pure () else discard" | it <- conditions law]
-    <> ["  " <> term a <> " === " <> term b]
+    <> steps 0 (conditions law) (givens law)
+    <> [ "  " <> case end law of
+           Same a b -> term a <> " === " <> term b
+           Different a b -> term a <> " /== " <> term b
+           it -> "assert (" <> holds it <> ")"
+       ]
   where
-    (a, b) = equal law
+    speaks it = "  if " <> holds it <> " then pure () else discard"
+    steps _ left [] = map speaks left
+    steps tried left (it : others) =
+      let (before, rest) = splitAt (after it - tried) left
+       in map speaks before
+            -- If giving it is an error, it is this law that does not hold.
+            <> [ "  " <> variable (givenName it) <> " <- eval (" <> unwords (gives' law it : "f" : map variable (from it)) <> ")"
+               , "  annotateShow " <> variable (givenName it)
+               ]
+            <> steps (after it) rest others
+
+-- | The name of a law, with its part.
+title :: Law -> String
+title law = lawName law <> maybe "" (("/" <>) . show) (part law)
+
+-- | What the project gives something with: the same for every part of a law.
+gives' :: Law -> Given -> String
+gives' law it = variable (givenName it <> "-" <> lawName law)
+
+-- | What is given, for who has to give it.
+asks :: Law -> Given -> String
+asks law it
+  | against it = "«" <> lawName law <> "» suppone qualcosa di ogni " <> givenName it <> ": qui, uno di cui non è vero, se c'è."
+  | otherwise = "«" <> lawName law <> "» dice che c'è: " <> givenName it <> "."
 
 term :: Term -> String
 term = \case
@@ -133,12 +207,35 @@ term = \case
     inside it@(Apply _ _) = "(" <> term it <> ")"
     inside it = term it
 
-condition :: Condition -> String
-condition = \case
+-- | That something holds, as a truth of Haskell.
+holds :: Formula -> String
+holds = \case
   Same it (Truth True) -> term it
   Same it (Truth False) -> "not (" <> term it <> ")"
   Same a b -> term a <> " == " <> term b
   Different a b -> term a <> " /= " <> term b
+  Not it -> "not (" <> holds it <> ")"
+  When its it -> "not (" <> intercalate " && " (map inside its) <> ") || " <> inside it
+  And its -> intercalate " && " (map inside its)
+  Or its -> intercalate " || " (map inside its)
+  Sure it -> show it
+  where
+    inside it = "(" <> holds it <> ")"
+
+-- | The pairs of things that a formula compares.
+sides :: Formula -> [(Term, Term)]
+sides = \case
+  Same a b -> [(a, b)]
+  Different a b -> [(a, b)]
+  Not it -> sides it
+  When its it -> concatMap sides (it : its)
+  And its -> concatMap sides its
+  Or its -> concatMap sides its
+  Sure _ -> []
+
+-- | The names of a law, each with its type: its cases, and what is given.
+bound :: Law -> [(String, String)]
+bound law = forAlls law <> [(givenName it, givenType it) | it <- givens law]
 
 -- | What the types have to have: to be shown, and, those that a law compares, to be equal.
 context :: Spec -> String
@@ -147,16 +244,9 @@ context spec = case concatMap has (types spec) of
   its -> "(" <> intercalate ", " its <> ") => "
   where
     has it = ["Eq " <> variable it | it `elem` compared] <> ["Show " <> variable it]
-    compared =
-      concat
-        [ typeOf law (fst (equal law)) : [typeOf law (left it) | it <- conditions law]
-        | law <- laws spec
-        ]
-    left = \case
-      Same it _ -> it
-      Different it _ -> it
+    compared = [typeOf law a | law <- laws spec, (a, _) <- concatMap sides (end law : conditions law)]
     typeOf law = \case
-      Name name -> fromMaybe "" (lookup name (forAlls law))
+      Name name -> fromMaybe "" (lookup name (bound law))
       Apply name _ -> concat [gives op | op <- ops spec, opName op == name]
       _ -> ""
 
@@ -176,14 +266,11 @@ cases spec = nub [(caseOf spec it, snd it) | law <- laws spec, it <- used law]
 caseOf :: Spec -> (String, String) -> String
 caseOf spec (name, of_) = "caso" <> camel (if of_ `elem` types spec then of_ else name)
 
--- | The cases of a law that it names again.
+-- | The cases of a law that it names again: in what it says, or to have something given.
 used :: Law -> [(String, String)]
-used law = [it | it <- forAlls law, any (uses (fst it)) terms]
+used law = [it | it <- forAlls law, fst it `elem` concatMap from (givens law) || any (uses (fst it)) terms]
   where
-    terms = fst (equal law) : snd (equal law) : concatMap both (conditions law)
-    both = \case
-      Same a b -> [a, b]
-      Different a b -> [a, b]
+    terms = concat [[a, b] | (a, b) <- concatMap sides (end law : conditions law)]
     uses name = \case
       Name it -> it == name
       Apply _ of_ -> any (uses name) of_
@@ -200,7 +287,8 @@ variable name
       [] -> []
     reserved =
       words "case class data default deriving do else foreign if import in infix infixl infixr"
-        <> words "instance let module newtype of then type where f prova property withDiscards forAll discard not pure"
+        <> words "instance let module newtype of then type where"
+        <> words "f prova property withDiscards forAll discard annotateShow assert eval not pure"
 
 camel :: String -> String
 camel = go True
