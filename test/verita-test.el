@@ -173,5 +173,49 @@ given for each value of the names from which it is."
     (should (> (seq-count #'not said) 100))
     (should (> (seq-count (lambda (it) (verita-test-given (cadr it))) tried) 100))))
 
+;;;; That the comparison can fail
+
+;; A comparison that cannot fail says nothing.  So here the data are read wrongly on purpose, and
+;; what the test says is no longer what is true.
+
+(defun verita-test-seeing (parts see)
+  "PARTS, those of a law, where what is given is from what SEE says.
+SEE is given the names that one is from, and the cases of its part."
+  (seq-map (lambda (part)
+             (let ((cases (seq-map (lambda (it) (seq-elt it 0)) (alist-get 'per-ogni part))))
+               (seq-map (pcase-lambda (`(,key . ,value))
+                          (cons key
+                                (if (eq key 'dati)
+                                    (seq-map (lambda (given)
+                                               (cons (cons 'da (funcall see (alist-get 'da given) cases))
+                                                     given))
+                                             value)
+                                  value)))
+                        part)))
+           parts))
+
+(ert-deftest verita-a-wrong-reading-is-seen ()
+  "Read wrongly, a law is not what is true: the comparison sees it.
+«There is one that goes with every other» and «every one has one that goes
+with it» are two laws.  Where each goes only with itself, the first is false
+and the second is true."
+  (let* ((world '(nil ((0 0) (1 1))))
+         (one-for-all '(Σ Nome (λ (one) (Π ((other Nome)) (≡ (q one other) true)))))
+         (one-for-each '(Π ((other Nome)) (Σ Nome (λ (one) (≡ (q other one) true)))))
+         (parts (lambda (law)
+                  (alist-get 'leggi (capitolato-read (format "%s (claim l %S)" verita-test-claims law)
+                                                     "letta male"))))
+         (can-pass-p (lambda (law see)
+                       (and (verita-test-can-pass-p world (verita-test-seeing (funcall parts law) see)) t))))
+    ;; Read as it is, each is what it says.
+    (should-not (verita-test-true-p world nil one-for-all))
+    (should-not (funcall can-pass-p one-for-all (lambda (from _cases) from)))
+    (should (verita-test-true-p world nil one-for-each))
+    (should (funcall can-pass-p one-for-each (lambda (from _cases) from)))
+    ;; Who gives sees also the case that is bound after it: a false law passes.
+    (should (funcall can-pass-p one-for-all (lambda (from cases) (seq-uniq (append from cases nil)))))
+    ;; Who gives sees nothing: a true law cannot pass.
+    (should-not (funcall can-pass-p one-for-each (lambda (_from _cases) nil)))))
+
 (provide 'verita-test)
 ;;; verita-test.el ends here
