@@ -1,0 +1,8 @@
+; Niente tipi del modello, e nomi che un linguaggio vuole per sé. Un caso, type, non si usa.
+(claim raddoppia (→ Nat Nat))
+
+(claim raddoppiare-si-distribuisce
+  (Π ((t Nat) (f Nat) (data Nat) (range Nat) (type Nat))
+    (→ (¬ (≡ range 0)) (≡ (raddoppia f) (raddoppia f))
+       (≡ (raddoppia (+ t (+ data range)))
+          (+ (raddoppia t) (raddoppia (+ data range)))))))
