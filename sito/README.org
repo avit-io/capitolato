@@ -56,3 +56,5 @@ falsificata. È meno, e vale anche per un programma in Go.
 2. [[file:02-regole.org][Le regole]]: sette, e ciò che una legge non può dire.
 3. [[file:03-tradurre.org][Tradurre]]: dal =claim= a un test in Go, Haskell o Emacs Lisp.
 4. [[file:04-dove-sta.org][Dove sta]]: rispetto a user story, Gherkin, e gli altri modi di dire che cosa si vuole.
+5. [[file:05-principi.org][I principi]]: perché un test può dire qualcosa di una legge, come si chiamano le idee che usa, e che
+   cosa si paga.

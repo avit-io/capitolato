@@ -185,6 +185,10 @@ CLAIMED and BOUND are those of `capitolato--term'."
 ;; that is green is true of that case, whatever the project gives: it cannot help a wrong program.
 ;;
 ;; With no more names to bind, what is left is made of →, ×, Either and ¬ of comparisons.
+;;
+;; In the words of logic: the law in prenex form, with a function of Skolem for each `there is one'.
+;; To bring out what is supposed of every one is of classical logic, and not of Bottega: a test that
+;; passes is no proof there.
 
 (defun capitolato--bind (claimed binders scope syntax name type kind)
   "BINDERS with one more, at SYNTAX: NAME, of TYPE.
