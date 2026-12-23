@@ -48,6 +48,14 @@
           text = ''exec ${pkgs.runtimeShell} ${./.}/bin/capitolato "$@"'';
         };
 
+        # nix run github:avit-io/capitolato#elisp -- design.org my-laws my > test/my-laws.el
+        elisp = pkgs.writeShellApplication {
+          name = "capitolato-elisp";
+          runtimeInputs = [ pkgs.emacs-nox ];
+          runtimeEnv = { inherit (places) BOTTEGA; };
+          text = ''exec ${pkgs.runtimeShell} ${./.}/bin/capitolato-elisp "$@"'';
+        };
+
         # nix build .#site → https://avit-io.github.io/capitolato/
         inherit site;
       };

@@ -1,247 +1,229 @@
-;;; scorta-leggi.el --- Generato da scorta.capitolato, non si cambia a mano  -*- lexical-binding: t; -*-
+;;; scorta-leggi.el --- The laws of scorta.capitolato, as tests  -*- lexical-binding: t; -*-
+
+;;; Commentary:
+;; Capitolato wrote it from scorta.capitolato: a law changes there, and not here.
+;; Its words are functions of who requires this, and begin with `scorta-'.
+;;
+;; Beside the words and the cases there has to be:
+;; - `scorta-nome-se-non-è-vuota-qualcosa-c-è', of scorta: the nome that the law says there is.
+;; - `scorta-nome-se-niente-c-è-è-vuota', of scorta: a nome for which what the law supposes is not true, if there is one.
+;; - `scorta-scorta-una-con-due-cose', of nothing: the scorta that the law says there is.
+;; - `scorta-nome-una-con-due-cose', of scorta: the nome that the law says there is.
+;; - `scorta-altro-una-con-due-cose', of scorta, nome: the altro that the law says there is.
+;; - `scorta-prima-di-lui-chi-c-è-è-in-elenco', of scorta, nome: the prima-di-lui that the law says there is.
+;; - `scorta-dopo-di-lui-chi-c-è-è-in-elenco', of scorta, nome, prima-di-lui: the dopo-di-lui that the law says there is.
 
 ;;; Code:
 
-(require 'cl-lib)
+(require 'ert)
 (require 'seq)
 (require 'sinopia-law)
 
-(cl-defun scorta-leggi (&key (nuova (error "Manca :nuova"))
-                             (metti (error "Manca :metti"))
-                             (carica (error "Manca :carica"))
-                             (togli (error "Manca :togli"))
-                             (quanto (error "Manca :quanto"))
-                             (presente (error "Manca :presente"))
-                             (vuota (error "Manca :vuota"))
-                             (nomi (error "Manca :nomi"))
-                             (uno-di-ognuno (error "Manca :uno-di-ognuno"))
-                             (avvisa (error "Manca :avvisa"))
-                             (ordina (error "Manca :ordina"))
-                             (da-fare (error "Manca :da-fare"))
-                             (caso-nome (error "Manca :caso-nome"))
-                             (caso-scorta (error "Manca :caso-scorta"))
-                             (caso-quantità (error "Manca :caso-quantità"))
-                             (caso-prima (error "Manca :caso-prima"))
-                             (caso-dopo (error "Manca :caso-dopo"))
-                             (caso-primi (error "Manca :caso-primi"))
-                             (caso-altri (error "Manca :caso-altri"))
-                             (nome-se-non-è-vuota-qualcosa-c-è (error "Manca :nome-se-non-è-vuota-qualcosa-c-è"))
-                             (nome-se-niente-c-è-è-vuota (error "Manca :nome-se-niente-c-è-è-vuota"))
-                             (scorta-una-con-due-cose (error "Manca :scorta-una-con-due-cose"))
-                             (nome-una-con-due-cose (error "Manca :nome-una-con-due-cose"))
-                             (altro-una-con-due-cose (error "Manca :altro-una-con-due-cose"))
-                             (prima-di-lui-chi-c-è-è-in-elenco (error "Manca :prima-di-lui-chi-c-è-è-in-elenco"))
-                             (dopo-di-lui-chi-c-è-è-in-elenco (error "Manca :dopo-di-lui-chi-c-è-è-in-elenco")))
-  "Le leggi di scorta.capitolato, per ciò che dà il progetto.
-Ognuna è una lista: la legge, e se parla di un caso.
-
-:nome-se-non-è-vuota-qualcosa-c-è, da (scorta):
-la legge dice che c'è: nome.
-
-:nome-se-niente-c-è-è-vuota, da (scorta):
-la legge suppone qualcosa di ogni nome: qui, uno di cui non è vero, se c'è.
-
-:scorta-una-con-due-cose, da ():
-la legge dice che c'è: scorta.
-
-:nome-una-con-due-cose, da (scorta):
-la legge dice che c'è: nome.
-
-:altro-una-con-due-cose, da (scorta nome):
-la legge dice che c'è: altro.
-
-:prima-di-lui-chi-c-è-è-in-elenco, da (scorta nome):
-la legge dice che c'è: prima-di-lui.
-
-:dopo-di-lui-chi-c-è-è-in-elenco, da (scorta nome prima-di-lui):
-la legge dice che c'è: dopo-di-lui."
+(defun scorta-leggi ()
+  "The laws of scorta.capitolato."
   (list
-   (list (sinopia-law 'scorta/una-nuova-è-vuota
-                      "Da scorta.capitolato."
-                      (list caso-nome)
-                      (lambda (nome)
-                        (equal (funcall quanto (funcall nuova) nome) 0)))
-         #'always)
-   (list (sinopia-law 'scorta/messo-si-ritrova
-                      "Da scorta.capitolato."
-                      (list caso-scorta caso-nome caso-quantità)
-                      (lambda (scorta nome quantità)
-                        (equal (funcall quanto (funcall metti scorta nome quantità) nome) quantità)))
-         #'always)
-   (list (sinopia-law 'scorta/tolto-è-zero
-                      "Da scorta.capitolato."
-                      (list caso-scorta caso-nome)
-                      (lambda (scorta nome)
-                        (or (not (funcall presente scorta nome))
-                            (equal (funcall quanto (funcall togli scorta nome) nome) 0))))
-         (lambda (scorta nome) (funcall presente scorta nome)))
-   (list (sinopia-law 'scorta/mettere-lascia-gli-altri
-                      "Da scorta.capitolato."
-                      (list caso-scorta caso-nome caso-nome caso-quantità)
-                      (lambda (scorta nome altro quantità)
-                        (or (not (and (not (equal nome altro)) (funcall presente scorta altro)))
-                            (equal (funcall quanto (funcall metti scorta nome quantità) altro) (funcall quanto scorta altro)))))
-         (lambda (scorta nome altro _quantità) (and (not (equal nome altro)) (funcall presente scorta altro))))
-   (list (sinopia-law 'scorta/mettere-non-ne-porta-altri
-                      "Da scorta.capitolato."
-                      (list caso-scorta caso-nome caso-nome caso-quantità)
-                      (lambda (scorta nome altro quantità)
-                        (or (not (and (not (equal nome altro)) (not (funcall presente scorta altro))))
-                            (not (funcall presente (funcall metti scorta nome quantità) altro)))))
-         (lambda (scorta nome altro _quantità) (and (not (equal nome altro)) (not (funcall presente scorta altro)))))
-   (list (sinopia-law 'scorta/togliere-lascia-gli-altri
-                      "Da scorta.capitolato."
-                      (list caso-scorta caso-nome caso-nome)
-                      (lambda (scorta nome altro)
-                        (or (not (and (not (equal nome altro)) (funcall presente scorta altro)))
-                            (equal (funcall quanto (funcall togli scorta nome) altro) (funcall quanto scorta altro)))))
-         (lambda (scorta nome altro) (and (not (equal nome altro)) (funcall presente scorta altro))))
-   (list (sinopia-law 'scorta/caricare-somma
-                      "Da scorta.capitolato."
-                      (list caso-scorta caso-nome caso-quantità)
-                      (lambda (scorta nome quantità)
-                        (equal (funcall quanto (funcall carica scorta nome quantità) nome) (+ (funcall quanto scorta nome) quantità))))
-         #'always)
-   (list (sinopia-law 'scorta/l-ordine-non-conta
-                      "Da scorta.capitolato."
-                      (list caso-scorta caso-nome caso-nome caso-prima caso-dopo)
-                      (lambda (scorta nome altro prima dopo)
-                        (or (equal nome altro)
-                            (equal (funcall quanto (funcall metti (funcall metti scorta nome prima) altro dopo) nome) (funcall quanto (funcall metti (funcall metti scorta altro dopo) nome prima) nome)))))
-         (lambda (_scorta nome altro _prima _dopo) (not (equal nome altro))))
-   (list (sinopia-law 'scorta/assente-è-zero
-                      "Da scorta.capitolato."
-                      (list caso-scorta caso-nome)
-                      (lambda (scorta nome)
-                        (or (funcall presente scorta nome)
-                            (equal (funcall quanto scorta nome) 0))))
-         (lambda (scorta nome) (not (funcall presente scorta nome))))
-   (list (sinopia-law 'scorta/messo-è-presente
-                      "Da scorta.capitolato."
-                      (list caso-scorta caso-nome caso-quantità)
-                      (lambda (scorta nome quantità)
-                        (or (equal quantità 0)
-                            (funcall presente (funcall metti scorta nome quantità) nome))))
-         (lambda (_scorta _nome quantità) (not (equal quantità 0))))
-   (list (sinopia-law 'scorta/se-non-è-vuota-qualcosa-c-è
-                      "Da scorta.capitolato."
-                      (list caso-scorta)
-                      (lambda (scorta)
-                        (or (funcall vuota scorta)
-                            (let ((nome (funcall nome-se-non-è-vuota-qualcosa-c-è scorta)))
-                              (funcall presente scorta nome)))))
-         (lambda (scorta) (not (funcall vuota scorta))))
-   (list (sinopia-law 'scorta/se-niente-c-è-è-vuota
-                      "Da scorta.capitolato."
-                      (list caso-scorta)
-                      (lambda (scorta)
-                        (let ((nome (funcall nome-se-niente-c-è-è-vuota scorta)))
-                          (or (funcall presente scorta nome)
-                              (funcall vuota scorta)))))
-         (lambda (scorta) (let ((nome (funcall nome-se-niente-c-è-è-vuota scorta))) (not (funcall presente scorta nome)))))
-   (list (sinopia-law 'scorta/una-con-due-cose/1
-                      "Da scorta.capitolato."
-                      (list)
-                      (lambda ()
-                        (let ((scorta (funcall scorta-una-con-due-cose)))
-                          (let ((nome (funcall nome-una-con-due-cose scorta)))
-                            (let ((altro (funcall altro-una-con-due-cose scorta nome)))
-                              (not (equal nome altro)))))))
-         #'always)
-   (list (sinopia-law 'scorta/una-con-due-cose/2
-                      "Da scorta.capitolato."
-                      (list)
-                      (lambda ()
-                        (let ((scorta (funcall scorta-una-con-due-cose)))
-                          (let ((nome (funcall nome-una-con-due-cose scorta)))
-                            (funcall presente scorta nome)))))
-         #'always)
-   (list (sinopia-law 'scorta/una-con-due-cose/3
-                      "Da scorta.capitolato."
-                      (list)
-                      (lambda ()
-                        (let ((scorta (funcall scorta-una-con-due-cose)))
-                          (let ((nome (funcall nome-una-con-due-cose scorta)))
-                            (let ((altro (funcall altro-una-con-due-cose scorta nome)))
-                              (funcall presente scorta altro))))))
-         #'always)
-   (list (sinopia-law 'scorta/in-una-nuova-non-c-è-niente
-                      "Da scorta.capitolato."
-                      (list caso-nome)
-                      (lambda (nome)
-                        (not (funcall presente (funcall nuova) nome))))
-         #'always)
-   (list (sinopia-law 'scorta/togliere-toglie-solo-quello/1
-                      "Da scorta.capitolato."
-                      (list caso-scorta caso-nome)
-                      (lambda (scorta nome)
-                        (not (funcall presente (funcall togli scorta nome) nome))))
-         #'always)
-   (list (sinopia-law 'scorta/togliere-toglie-solo-quello/2
-                      "Da scorta.capitolato."
-                      (list caso-scorta caso-nome caso-nome)
-                      (lambda (scorta nome altro)
-                        (or (not (and (not (equal nome altro)) (funcall presente scorta altro)))
-                            (funcall presente (funcall togli scorta nome) altro))))
-         (lambda (scorta nome altro) (and (not (equal nome altro)) (funcall presente scorta altro))))
-   (list (sinopia-law 'scorta/se-manca-si-avvisa-e-poi-si-ordina
-                      "Da scorta.capitolato."
-                      (list caso-scorta caso-nome)
-                      (lambda (scorta nome)
-                        (or (funcall presente scorta nome)
-                            (equal (funcall da-fare scorta nome) (list (funcall avvisa nome) (funcall ordina nome 10))))))
-         (lambda (scorta nome) (not (funcall presente scorta nome))))
-   (list (sinopia-law 'scorta/se-c-è-non-c-è-da-fare
-                      "Da scorta.capitolato."
-                      (list caso-scorta caso-nome)
-                      (lambda (scorta nome)
-                        (or (not (funcall presente scorta nome))
-                            (equal (funcall da-fare scorta nome) nil))))
-         (lambda (scorta nome) (funcall presente scorta nome)))
-   (list (sinopia-law 'scorta/chi-c-è-è-in-elenco
-                      "Da scorta.capitolato."
-                      (list caso-scorta caso-nome)
-                      (lambda (scorta nome)
-                        (or (not (funcall presente scorta nome))
-                            (let ((prima-di-lui (funcall prima-di-lui-chi-c-è-è-in-elenco scorta nome)))
-                              (let ((dopo-di-lui (funcall dopo-di-lui-chi-c-è-è-in-elenco scorta nome prima-di-lui)))
-                                (equal (funcall nomi scorta) (append prima-di-lui (append (list nome) dopo-di-lui))))))))
-         (lambda (scorta nome) (funcall presente scorta nome)))
-   (list (sinopia-law 'scorta/un-nome-nuovo-allunga-l-elenco
-                      "Da scorta.capitolato."
-                      (list caso-scorta caso-nome)
-                      (lambda (scorta nome)
-                        (or (funcall presente scorta nome)
-                            (equal (length (funcall nomi (funcall metti scorta nome 1))) (+ (length (funcall nomi scorta)) 1)))))
-         (lambda (scorta nome) (not (funcall presente scorta nome))))
-   (list (sinopia-law 'scorta/in-due-volte-è-lo-stesso
-                      "Da scorta.capitolato."
-                      (list caso-scorta caso-primi caso-altri caso-nome)
-                      (lambda (scorta primi altri nome)
-                        (equal (funcall quanto (funcall uno-di-ognuno scorta (append primi altri)) nome) (funcall quanto (funcall uno-di-ognuno (funcall uno-di-ognuno scorta primi) altri) nome))))
-         #'always)))
+   (sinopia-law
+    'scorta/una-nuova-è-vuota
+    "As scorta.capitolato says."
+    (list (scorta-gen-nome))
+    (lambda (nome) (equal (scorta-quanto scorta-nuova nome) 0)))
+   (sinopia-law
+    'scorta/messo-si-ritrova
+    "As scorta.capitolato says."
+    (list (scorta-gen-scorta) (scorta-gen-nome) (scorta-gen-quantità))
+    (lambda (scorta nome quantità)
+      (equal (scorta-quanto (scorta-metti scorta nome quantità) nome) quantità)))
+   (sinopia-law
+    'scorta/tolto-è-zero
+    "As scorta.capitolato says."
+    (list (scorta-gen-scorta) (scorta-gen-nome))
+    (lambda (scorta nome)
+      (if (scorta-presente-p scorta nome)
+          (equal (scorta-quanto (scorta-togli scorta nome) nome) 0)
+        'beside)))
+   (sinopia-law
+    'scorta/mettere-lascia-gli-altri
+    "As scorta.capitolato says."
+    (list (scorta-gen-scorta) (scorta-gen-nome) (scorta-gen-nome) (scorta-gen-quantità))
+    (lambda (scorta nome altro quantità)
+      (if (and (not (equal nome altro)) (scorta-presente-p scorta altro))
+          (equal (scorta-quanto (scorta-metti scorta nome quantità) altro)
+                 (scorta-quanto scorta altro))
+        'beside)))
+   (sinopia-law
+    'scorta/mettere-non-ne-porta-altri
+    "As scorta.capitolato says."
+    (list (scorta-gen-scorta) (scorta-gen-nome) (scorta-gen-nome) (scorta-gen-quantità))
+    (lambda (scorta nome altro quantità)
+      (if (and (not (equal nome altro)) (not (scorta-presente-p scorta altro)))
+          (not (scorta-presente-p (scorta-metti scorta nome quantità) altro))
+        'beside)))
+   (sinopia-law
+    'scorta/togliere-lascia-gli-altri
+    "As scorta.capitolato says."
+    (list (scorta-gen-scorta) (scorta-gen-nome) (scorta-gen-nome))
+    (lambda (scorta nome altro)
+      (if (and (not (equal nome altro)) (scorta-presente-p scorta altro))
+          (equal (scorta-quanto (scorta-togli scorta nome) altro) (scorta-quanto scorta altro))
+        'beside)))
+   (sinopia-law
+    'scorta/caricare-somma
+    "As scorta.capitolato says."
+    (list (scorta-gen-scorta) (scorta-gen-nome) (scorta-gen-quantità))
+    (lambda (scorta nome quantità)
+      (equal (scorta-quanto (scorta-carica scorta nome quantità) nome)
+             (+ (scorta-quanto scorta nome) quantità))))
+   (sinopia-law
+    'scorta/l-ordine-non-conta
+    "As scorta.capitolato says."
+    (list (scorta-gen-scorta)
+          (scorta-gen-nome)
+          (scorta-gen-nome)
+          (scorta-gen-prima)
+          (scorta-gen-dopo))
+    (lambda (scorta nome altro prima dopo)
+      (if (not (equal nome altro))
+          (equal (scorta-quanto (scorta-metti (scorta-metti scorta nome prima) altro dopo) nome)
+                 (scorta-quanto (scorta-metti (scorta-metti scorta altro dopo) nome prima) nome))
+        'beside)))
+   (sinopia-law
+    'scorta/assente-è-zero
+    "As scorta.capitolato says."
+    (list (scorta-gen-scorta) (scorta-gen-nome))
+    (lambda (scorta nome)
+      (if (not (scorta-presente-p scorta nome)) (equal (scorta-quanto scorta nome) 0) 'beside)))
+   (sinopia-law
+    'scorta/messo-è-presente
+    "As scorta.capitolato says."
+    (list (scorta-gen-scorta) (scorta-gen-nome) (scorta-gen-quantità))
+    (lambda (scorta nome quantità)
+      (if (not (equal quantità 0))
+          (scorta-presente-p (scorta-metti scorta nome quantità) nome)
+        'beside)))
+   (sinopia-law
+    'scorta/se-non-è-vuota-qualcosa-c-è
+    "As scorta.capitolato says."
+    (list (scorta-gen-scorta))
+    (lambda (scorta)
+      (if (not (scorta-vuota-p scorta))
+          (let ((nome (scorta-nome-se-non-è-vuota-qualcosa-c-è scorta)))
+            (scorta-presente-p scorta nome))
+        'beside)))
+   (sinopia-law
+    'scorta/se-niente-c-è-è-vuota
+    "As scorta.capitolato says."
+    (list (scorta-gen-scorta))
+    (lambda (scorta)
+      (let ((nome (scorta-nome-se-niente-c-è-è-vuota scorta)))
+        (if (not (scorta-presente-p scorta nome)) (scorta-vuota-p scorta) 'beside))))
+   (sinopia-law
+    'scorta/una-con-due-cose/1
+    "As scorta.capitolato says."
+    (list)
+    (lambda ()
+      (let* ((scorta (scorta-scorta-una-con-due-cose))
+             (nome (scorta-nome-una-con-due-cose scorta))
+             (altro (scorta-altro-una-con-due-cose scorta nome)))
+        (not (equal nome altro)))))
+   (sinopia-law
+    'scorta/una-con-due-cose/2
+    "As scorta.capitolato says."
+    (list)
+    (lambda ()
+      (let* ((scorta (scorta-scorta-una-con-due-cose))
+             (nome (scorta-nome-una-con-due-cose scorta)))
+        (scorta-presente-p scorta nome))))
+   (sinopia-law
+    'scorta/una-con-due-cose/3
+    "As scorta.capitolato says."
+    (list)
+    (lambda ()
+      (let* ((scorta (scorta-scorta-una-con-due-cose))
+             (nome (scorta-nome-una-con-due-cose scorta))
+             (altro (scorta-altro-una-con-due-cose scorta nome)))
+        (scorta-presente-p scorta altro))))
+   (sinopia-law
+    'scorta/in-una-nuova-non-c-è-niente
+    "As scorta.capitolato says."
+    (list (scorta-gen-nome))
+    (lambda (nome) (not (scorta-presente-p scorta-nuova nome))))
+   (sinopia-law
+    'scorta/togliere-toglie-solo-quello/1
+    "As scorta.capitolato says."
+    (list (scorta-gen-scorta) (scorta-gen-nome))
+    (lambda (scorta nome) (not (scorta-presente-p (scorta-togli scorta nome) nome))))
+   (sinopia-law
+    'scorta/togliere-toglie-solo-quello/2
+    "As scorta.capitolato says."
+    (list (scorta-gen-scorta) (scorta-gen-nome) (scorta-gen-nome))
+    (lambda (scorta nome altro)
+      (if (and (not (equal nome altro)) (scorta-presente-p scorta altro))
+          (scorta-presente-p (scorta-togli scorta nome) altro)
+        'beside)))
+   (sinopia-law
+    'scorta/se-manca-si-avvisa-e-poi-si-ordina
+    "As scorta.capitolato says."
+    (list (scorta-gen-scorta) (scorta-gen-nome))
+    (lambda (scorta nome)
+      (if (not (scorta-presente-p scorta nome))
+          (equal (scorta-da-fare scorta nome) (list (scorta-avvisa nome) (scorta-ordina nome 10)))
+        'beside)))
+   (sinopia-law
+    'scorta/se-c-è-non-c-è-da-fare
+    "As scorta.capitolato says."
+    (list (scorta-gen-scorta) (scorta-gen-nome))
+    (lambda (scorta nome)
+      (if (scorta-presente-p scorta nome) (null (scorta-da-fare scorta nome)) 'beside)))
+   (sinopia-law
+    'scorta/chi-c-è-è-in-elenco
+    "As scorta.capitolato says."
+    (list (scorta-gen-scorta) (scorta-gen-nome))
+    (lambda (scorta nome)
+      (if (scorta-presente-p scorta nome)
+          (let* ((prima-di-lui (scorta-prima-di-lui-chi-c-è-è-in-elenco scorta nome))
+                 (dopo-di-lui (scorta-dopo-di-lui-chi-c-è-è-in-elenco scorta nome prima-di-lui)))
+            (equal (scorta-nomi scorta) (append prima-di-lui (cons nome dopo-di-lui))))
+        'beside)))
+   (sinopia-law
+    'scorta/un-nome-nuovo-allunga-l-elenco
+    "As scorta.capitolato says."
+    (list (scorta-gen-scorta) (scorta-gen-nome))
+    (lambda (scorta nome)
+      (if (not (scorta-presente-p scorta nome))
+          (equal (length (scorta-nomi (scorta-metti scorta nome 1)))
+                 (+ (length (scorta-nomi scorta)) 1))
+        'beside)))
+   (sinopia-law
+    'scorta/in-due-volte-è-lo-stesso
+    "As scorta.capitolato says."
+    (list (scorta-gen-scorta) (scorta-gen-primi) (scorta-gen-altri) (scorta-gen-nome))
+    (lambda (scorta primi altri nome)
+      (equal (scorta-quanto (scorta-uno-di-ognuno scorta (append primi altri)) nome)
+             (scorta-quanto (scorta-uno-di-ognuno (scorta-uno-di-ognuno scorta primi) altri)
+                            nome))))))
 
-(defun scorta-leggi-rare-p (law speaks-p)
-  "Se LAW parla, secondo SPEAKS-P, di meno di un caso su 20.
-Allora non prova niente."
-  (let ((tally (sinopia-law-tally law (lambda (&rest arguments)
-                                        (if (apply speaks-p arguments) '(all case) '(all))))))
-    (< (* 20 (alist-get 'case tally 0)) (alist-get 'all tally 0))))
-
-(defun scorta-leggi-ert (laws)
-  "Fa di LAWS, ognuna con ciò di cui parla, dei test di ERT."
-  (seq-do
-   (pcase-lambda (`(,law ,speaks-p))
-     (sinopia-law-ert law)
-     (unless (eq speaks-p #'always)
-       (let ((name (intern (format "%s-si-prova" (sinopia-law-name law)))))
-         (ert-set-test
-          name
-          (make-ert-test
-           :name name
-           :documentation "La condizione della legge è vera abbastanza spesso."
-           :body (lambda () (should-not (scorta-leggi-rare-p law speaks-p))))))))
-   laws))
+(defun scorta-leggi-ert (law)
+  "Make LAW a test: it holds, and it speaks of one case in 20 at least.
+One that speaks of less is green for nothing: the cases are to be made better."
+  (let ((name (sinopia-law-name law))
+        (says (lambda (&rest case)
+                (list (pcase (ignore-errors (apply (sinopia-law-prop law) case))
+                        ('nil (list 'counterexample case))
+                        ('beside 'beside))))))
+    (ert-set-test
+     name
+     (make-ert-test
+      :name name
+      :documentation (sinopia-law-doc law)
+      :body (lambda ()
+              (let ((tally (sinopia-law-tally law says)))
+                (when-let* ((found (seq-find #'consp (seq-map #'car tally))))
+                  (ert-fail (cons name found)))
+                (when (> (alist-get 'beside tally 0) 95)
+                  (ert-fail (list name 'speaks-of-too-few-cases)))))))))
 
 (provide 'scorta-leggi)
+;; Local Variables:
+;; byte-compile-warnings: (not unresolved free-vars)
+;; End:
 ;;; scorta-leggi.el ends here

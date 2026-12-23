@@ -40,6 +40,8 @@ nix run github:avit-io/capitolato -- campione/scorta.capitolato     # la specifi
 nix run github:avit-io/capitolato -- sito/01-cominciare.org         # quella dentro un file Org
 ```
 
+Con `nix run github:avit-io/capitolato#elisp -- disegno.org mie-leggi mie` escono i test in Emacs Lisp.
+
 Senza Nix servono Emacs e un clone di Bottega accanto a questo: `bin/capitolato campione/scorta.capitolato`.
 
 ## Che cosa c'è

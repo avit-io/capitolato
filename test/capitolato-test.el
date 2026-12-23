@@ -43,6 +43,10 @@
      . "an operation takes and gives types with a name, or lists of them")
     ("(claim length (→ Scorta Nat))"
      . "`length' is a word of Bottega")
+    ("(claim metti (→ Scorta Nat))"
+     . "`metti' is claimed already")
+    ("(claim l (≡ 0 0)) (claim l (≡ 1 1))"
+     . "`l' is claimed already")
     ("(claim nil Scorta)"
      . "`nil' is a word of Bottega")
     ("(claim l (Π ((n Nome) (altri (List Nome))) (≡ (:: altri n) altri)))"
@@ -224,7 +228,11 @@ Un nome, =(claim no Type)=, fuori da un blocco non conta.
 (claim q (→ N Nat))
 #+end_src
 ** =uno=
-Una frase.
+Un'altra, che non c'entra.
+
+Una frase con =•= e *forza*,
+su due righe.
+
 #+BEGIN_SRC capitolato
 (claim l (Π ((n N)) (≡ (q n) (q n))))
 #+END_SRC
@@ -238,13 +246,25 @@ Una frase.
   "Only the blocks of capitolato, each law with its heading, and an error at its line."
   (let ((data (capitolato-read capitolato-test-design "design.org")))
     (should (equal (alist-get 'tipi data) ["N"]))
-    (should (equal (seq-map (lambda (law) (list (alist-get 'sezione law) (alist-get 'legge law)))
+    (should (equal (seq-map (lambda (law) (seq-map (lambda (key) (alist-get key law)) '(sezione legge frase)))
                             (alist-get 'leggi data))
-                   '(("uno" "l")))))
+                   '(("uno" "l" "Una frase con • e forza, su due righe.")))))
   (should (string-prefix-p
-           "design.org:10:32: l: unknown name: m"
+           "design.org:14:32: l: unknown name: m"
            (condition-case problem
                (capitolato-read (string-replace "(q n))))" "(q m))))" capitolato-test-design) "design.org")
              (bottega-error (nth 1 problem))))))
+
+(ert-deftest capitolato-two-sections-have-a-law-of-one-name ()
+  "In a design a law is of its section: two can have one with the same name, and both are checked."
+  (let ((design (concat capitolato-test-design
+                        "** =due=\n#+begin_src capitolato\n(claim l (Π ((n N)) (≡ (q n) 0)))\n#+end_src\n")))
+    (should (equal (seq-map (lambda (law) (list (alist-get 'sezione law) (alist-get 'legge law)))
+                            (alist-get 'leggi (capitolato-read design "design.org")))
+                   '(("uno" "l") ("due" "l"))))
+    (should (string-search "unknown name: m"
+                           (condition-case problem
+                               (capitolato-read (string-replace "(q n) 0" "(q m) 0" design) "design.org")
+                             (bottega-error (nth 1 problem)))))))
 
 ;;; capitolato-test.el ends here

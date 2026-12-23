@@ -13,8 +13,9 @@ for file in scorta.json go/leggi/scorta.go haskell/Leggi.hs elisp/scorta-leggi.e
 done
 # Whatever the language of who runs it.
 LC_ALL=C bin/capitolato campione/scorta.capitolato | cmp - campione/scorta.json
-LC_ALL=C "$EMACS" --batch -Q -l traduttori/elisp/capitolato-elisp.el -f capitolato-elisp-main scorta-leggi \
+LC_ALL=C "$EMACS" --batch -Q -l traduttori/elisp/capitolato-elisp.el -f capitolato-elisp-main scorta-leggi scorta \
   < campione/scorta.json | cmp - campione/elisp/scorta-leggi.el
+BOTTEGA="${BOTTEGA:-../bottega}" bin/capitolato-elisp campione/scorta.capitolato scorta-leggi scorta | cmp - campione/elisp/scorta-leggi.el
 echo "campione: what is generated is current"
 
 # A program of each language, that leaves with 0 if every law holds.
