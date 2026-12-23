@@ -35,6 +35,10 @@
       };
     in
     {
+      # The skill for who writes claims, or code against them: the folder of a SKILL.md. Another
+      # repository takes it with github:avit-io/taccuino.
+      lib.skills.capitolato = ./.agents/skills/capitolato;
+
       packages.${system} = {
         # nix run github:avit-io/capitolato -- scorta.capitolato > scorta.json
         default = pkgs.writeShellApplication {
