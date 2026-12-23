@@ -1,0 +1,6 @@
+# GitHub shows a specification in the colours of Racket, and folds what is generated.
+*.capitolato linguist-language=Racket
+campione/go/leggi/*.go linguist-generated
+campione/haskell/Leggi.hs linguist-generated
+campione/elisp/scorta-leggi.el linguist-generated
+campione/scorta.json linguist-generated

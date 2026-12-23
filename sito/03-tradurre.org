@@ -30,7 +30,6 @@ In Haskell, con Hedgehog:
 
 #+begin_src haskell
 if nome /= altro then pure () else discard
-cover 5 "quanto f scorta altro /= 0" (quanto f scorta altro /= 0)
 quanto f (metti f scorta nome quantità) altro === quanto f scorta altro
 #+end_src
 

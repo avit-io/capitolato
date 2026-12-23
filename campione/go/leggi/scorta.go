@@ -11,7 +11,7 @@ import (
 // Fornito lega le parole di scorta.capitolato al modello, e dal modello pesca i casi.
 // Un'operazione può modificare ciò che riceve: dopo, le leggi non lo usano più.
 type Fornito[Scorta any, Nome comparable] interface {
-	Vuota() Scorta
+	Nuova() Scorta
 	Metti(Scorta, Nome, int) Scorta
 	Carica(Scorta, Nome, int) Scorta
 	Togli(Scorta, Nome) Scorta
@@ -30,10 +30,11 @@ type Fornito[Scorta any, Nome comparable] interface {
 
 // Prova prova ogni legge di scorta.capitolato.
 func Prova[Scorta any, Nome comparable](t *testing.T, f Fornito[Scorta, Nome]) {
-	t.Run("vuota-è-zero", func(t *testing.T) { provaVuotaÈZero(t, f) })
+	t.Run("una-nuova-è-vuota", func(t *testing.T) { provaUnaNuovaÈVuota(t, f) })
 	t.Run("messo-si-ritrova", func(t *testing.T) { provaMessoSiRitrova(t, f) })
 	t.Run("tolto-è-zero", func(t *testing.T) { provaToltoÈZero(t, f) })
 	t.Run("mettere-lascia-gli-altri", func(t *testing.T) { provaMettereLasciaGliAltri(t, f) })
+	t.Run("mettere-non-ne-porta-altri", func(t *testing.T) { provaMettereNonNePortaAltri(t, f) })
 	t.Run("togliere-lascia-gli-altri", func(t *testing.T) { provaTogliereLasciaGliAltri(t, f) })
 	t.Run("caricare-somma", func(t *testing.T) { provaCaricareSomma(t, f) })
 	t.Run("l-ordine-non-conta", func(t *testing.T) { provaLOrdineNonConta(t, f) })
@@ -41,13 +42,13 @@ func Prova[Scorta any, Nome comparable](t *testing.T, f Fornito[Scorta, Nome]) {
 	t.Run("messo-è-presente", func(t *testing.T) { provaMessoÈPresente(t, f) })
 }
 
-func provaVuotaÈZero[Scorta any, Nome comparable](t *testing.T, f Fornito[Scorta, Nome]) {
+func provaUnaNuovaÈVuota[Scorta any, Nome comparable](t *testing.T, f Fornito[Scorta, Nome]) {
 	rapid.Check(t, func(t *rapid.T) {
 		nome := f.CasoNome().Draw(t, "nome")
 
-		uno := f.Quanto(f.Vuota(), nome)
+		uno := f.Quanto(f.Nuova(), nome)
 		if uno != 0 {
-			t.Fatalf("f.Quanto(f.Vuota(), nome) è %v, e doveva essere 0", uno)
+			t.Fatalf("f.Quanto(f.Nuova(), nome) è %v, e doveva essere 0", uno)
 		}
 	})
 }
@@ -66,14 +67,11 @@ func provaMessoSiRitrova[Scorta any, Nome comparable](t *testing.T, f Fornito[Sc
 }
 
 func provaToltoÈZero[Scorta any, Nome comparable](t *testing.T, f Fornito[Scorta, Nome]) {
-	provati := 0
-	capitato := 0
 	rapid.Check(t, func(t *rapid.T) {
 		scorta := f.CasoScorta().Draw(t, "scorta")
 		nome := f.CasoNome().Draw(t, "nome")
-		provati++
-		if f.Presente(scorta, nome) {
-			capitato++
+		if !f.Presente(scorta, nome) {
+			t.Skip("la legge non ne parla")
 		}
 
 		dopo := f.Quanto(f.Togli(scorta, nome), nome)
@@ -81,14 +79,9 @@ func provaToltoÈZero[Scorta any, Nome comparable](t *testing.T, f Fornito[Scort
 			t.Fatalf("f.Quanto(f.Togli(scorta, nome), nome) è %v, e doveva essere 0", dopo)
 		}
 	})
-	if capitato*20 < provati {
-		t.Fatalf("i casi non provano la legge: f.Presente(scorta, nome) è capitato %d volte su %d", capitato, provati)
-	}
 }
 
 func provaMettereLasciaGliAltri[Scorta any, Nome comparable](t *testing.T, f Fornito[Scorta, Nome]) {
-	provati := 0
-	capitato := 0
 	rapid.Check(t, func(t *rapid.T) {
 		scorta := f.CasoScorta().Draw(t, "scorta")
 		nome := f.CasoNome().Draw(t, "nome")
@@ -97,9 +90,8 @@ func provaMettereLasciaGliAltri[Scorta any, Nome comparable](t *testing.T, f For
 		if nome == altro {
 			t.Skip("la legge non ne parla")
 		}
-		provati++
-		if f.Quanto(scorta, altro) != 0 {
-			capitato++
+		if !f.Presente(scorta, altro) {
+			t.Skip("la legge non ne parla")
 		}
 
 		prima := f.Quanto(scorta, altro)
@@ -108,15 +100,29 @@ func provaMettereLasciaGliAltri[Scorta any, Nome comparable](t *testing.T, f For
 			t.Fatalf("f.Quanto(scorta, altro) è %v, f.Quanto(f.Metti(scorta, nome, quantità), altro) è %v", prima, dopo)
 		}
 	})
-	if capitato*20 < provati {
-		t.Fatalf("i casi non provano la legge: f.Quanto(scorta, altro) != 0 è capitato %d volte su %d", capitato, provati)
-	}
+}
+
+func provaMettereNonNePortaAltri[Scorta any, Nome comparable](t *testing.T, f Fornito[Scorta, Nome]) {
+	rapid.Check(t, func(t *rapid.T) {
+		scorta := f.CasoScorta().Draw(t, "scorta")
+		nome := f.CasoNome().Draw(t, "nome")
+		altro := f.CasoNome().Draw(t, "altro")
+		quantità := f.CasoQuantità().Draw(t, "quantità")
+		if nome == altro {
+			t.Skip("la legge non ne parla")
+		}
+		if f.Presente(scorta, altro) {
+			t.Skip("la legge non ne parla")
+		}
+
+		dopo := f.Presente(f.Metti(scorta, nome, quantità), altro)
+		if dopo {
+			t.Fatalf("f.Presente(f.Metti(scorta, nome, quantità), altro) è %v, e doveva essere false", dopo)
+		}
+	})
 }
 
 func provaTogliereLasciaGliAltri[Scorta any, Nome comparable](t *testing.T, f Fornito[Scorta, Nome]) {
-	provati := 0
-	capitato1 := 0
-	capitato2 := 0
 	rapid.Check(t, func(t *rapid.T) {
 		scorta := f.CasoScorta().Draw(t, "scorta")
 		nome := f.CasoNome().Draw(t, "nome")
@@ -124,12 +130,8 @@ func provaTogliereLasciaGliAltri[Scorta any, Nome comparable](t *testing.T, f Fo
 		if nome == altro {
 			t.Skip("la legge non ne parla")
 		}
-		provati++
-		if f.Quanto(scorta, altro) != 0 {
-			capitato1++
-		}
-		if f.Presente(scorta, nome) {
-			capitato2++
+		if !f.Presente(scorta, altro) {
+			t.Skip("la legge non ne parla")
 		}
 
 		prima := f.Quanto(scorta, altro)
@@ -138,12 +140,6 @@ func provaTogliereLasciaGliAltri[Scorta any, Nome comparable](t *testing.T, f Fo
 			t.Fatalf("f.Quanto(scorta, altro) è %v, f.Quanto(f.Togli(scorta, nome), altro) è %v", prima, dopo)
 		}
 	})
-	if capitato1*20 < provati {
-		t.Fatalf("i casi non provano la legge: f.Quanto(scorta, altro) != 0 è capitato %d volte su %d", capitato1, provati)
-	}
-	if capitato2*20 < provati {
-		t.Fatalf("i casi non provano la legge: f.Presente(scorta, nome) è capitato %d volte su %d", capitato2, provati)
-	}
 }
 
 func provaCaricareSomma[Scorta any, Nome comparable](t *testing.T, f Fornito[Scorta, Nome]) {

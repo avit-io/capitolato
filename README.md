@@ -25,13 +25,18 @@ fa. Qui chi commissiona sei tu, e chi fa l'opera è sempre più spesso un agente
   smentisca. Non è una dimostrazione: è non essere riusciti a falsificarla.
 - **Non tocca il dominio**: `Scorta` e `Nome` sono i tipi del tuo modello, fatti come vuoi tu.
 
-Il sito, <https://avit-io.github.io/capitolato/>, dice come si scrive una specifica, come si traduce, e
-dove sta rispetto a user story e Gherkin. Il disegno è in [docs/design.org](docs/design.org).
+La specifica può stare in un file suo, o **dentro il disegno del progetto**, scritto in Org: la frase, e
+sotto il `claim`, in un blocco `capitolato`.
+
+Per scrivere la prima: [Cominciare](https://avit-io.github.io/capitolato/01-cominciare.html), da lobby
+boy a Palladio in sette passi. Il [sito](https://avit-io.github.io/capitolato/) ha anche le regole, come
+si traduce, e dove sta rispetto a user story e Gherkin. Il disegno è in [docs/design.org](docs/design.org).
 
 ## Provarlo
 
 ```sh
 nix run github:avit-io/capitolato -- campione/scorta.capitolato     # la specifica, come JSON
+nix run github:avit-io/capitolato -- sito/01-cominciare.org         # quella dentro un file Org
 ```
 
 Senza Nix servono Emacs e un clone di Bottega accanto a questo: `bin/capitolato campione/scorta.capitolato`.

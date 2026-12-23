@@ -1,0 +1,72 @@
+#+title: Le regole
+#+subtitle: Che cosa tiene in piedi una legge, e che cosa non può dire
+#+nav: Regole
+
+Una specifica è fatta di soli =claim=, di tre specie.
+
+#+begin_src racket
+(claim Scorta Type)                        ; un tipo del modello
+(claim quanto (→ Scorta Nome Nat))         ; un'operazione che il progetto dà
+(claim tolto-è-zero                        ; una legge
+  (Π ((scorta Scorta) (nome Nome))
+    (→ (≡ (presente scorta nome) true)
+       (≡ (quanto (togli scorta nome) nome) 0))))
+#+end_src
+
+Se non ne hai mai scritta una, comincia da [[file:01-cominciare.org][Cominciare]].
+
+* Le regole
+
+1. *Ogni nome ha un'origine.* Ha un =claim=, o lo lega un =Π= con il tipo
+   accanto. Chi legge non deve mai chiedersi che cosa sia =k=.
+2. *I nomi sono parole.* Un tipo è una cosa, un'operazione è un verbo, una domanda
+   è ciò che si chiede.
+3. *Il nome dice che cos'è, la legge dice com'è.* =(claim vuota Scorta)= promette, e
+   niente lo garantisce. =(claim nuova Scorta)= dice da dove viene; che sia vuota lo
+   dice una legge.
+4. *Un tipo è concreto solo se la legge ci calcola.* =Nat= serve, perché la legge
+   dice =0=. Di un nome basta sapere se è lo stesso di un altro: allora è
+   =(claim Nome Type)=, e non una stringa.
+5. *Le operazioni sono domande, non metodi.* =quanto= chiede che si possa sapere
+   quanto ce n'è. Il modello può non avere niente con quel nome.
+6. *Il caso che conta è una condizione.* Una legge larga copre tutto, e può nascondere
+   che il caso interessante non è mai capitato. Un =claim= per ogni caso.
+7. *Un'operazione che risponde a due domande si divide.* «C'è?» e «quanto?» in una
+   risposta sola portano nella legge un caso che la legge non voleva.
+
+Una prova veloce: se leggendo la specifica indovini com'è fatto il codice, dice
+troppo.
+
+* Quando non prova niente
+
+Una legge si prova sui casi in cui le sue condizioni sono vere. Se non lo sono quasi
+mai, il test cade: non è verde solo perché non ha provato niente.
+
+Quanto sia «quasi mai» lo decide il traduttore. Quelli per Haskell e per Emacs Lisp
+vogliono un caso su venti; in Go lo decide rapid, che ne vuole circa uno su dieci.
+
+Una legge senza condizioni non può accorgersene: vale per tutti i casi, anche se sono
+tutti noiosi. Se uno conta, scrivilo.
+
+* Che cosa non può dire
+
+Una legge è un =Π=, zero o più condizioni, e un'uguaglianza. Resta fuori ciò che dei
+casi non possono smentire:
+
+- *«esiste»*: non averlo trovato non vuol dire che non c'è;
+- *che due funzioni sono uguali*: se ne confrontano i risultati;
+- *ciò che non tutti i linguaggi hanno*: ci sono i numeri, =true=, =false= e =+=.
+  Il resto è del modello, e si dichiara con un =claim=.
+
+Restano fuori anche concorrenza, tempi ed effetti sul mondo.
+
+* Che cosa risponde
+
+| Se scrivi                                | Risponde                                            |
+|------------------------------------------+-----------------------------------------------------|
+| un nome che non c'è                      | =unknown name: nomme=                               |
+| un argomento di troppo                   | =too many arguments in (quanto scorta nome nome)=   |
+| =(≡ (quanto scorta) …)=                  | =`quanto' is not given all it takes=                |
+| una legge che non è un'uguaglianza       | =cases cannot say that this is false=               |
+
+Sempre con la riga e la colonna, anche quando la specifica sta in un disegno in Org.

@@ -26,12 +26,12 @@ La forma è il =claim= di Pie e di Bottega. Tre affermazioni:
 
 | Parola      | Che cos'è                                                                    |
 |-------------+------------------------------------------------------------------------------|
-| specifica   | un file di =claim=, senza =define=                                           |
+| specifica   | dei =claim=, senza =define=: in un file loro, o in un disegno scritto in Org |
 | modello     | i tipi e le funzioni del progetto, scritti come vuole il progetto            |
 | operazione  | un =claim= che il programma deve fornire: =metti=, =quanto=                  |
 | legge       | un =claim= che dice che cosa deve essere vero                                |
 | caso        | un valore per ogni nome legato dal =Π= di una legge                          |
-| situazione  | ciò che deve capitare in almeno un caso, perché la legge abbia provato qualcosa |
+| condizione  | ciò che deve essere vero di un caso, perché la legge ne parli                |
 | intermedio  | la specifica controllata, come dati in JSON                                  |
 | traduttore  | un programma che dall'intermedio scrive i test per un framework              |
 | fornitura   | il file del progetto che lega le parole della specifica al modello, e ne pesca i casi |
@@ -55,7 +55,7 @@ a sinistra c'è Lisp.
 (claim Scorta Type)
 (claim Nome Type)
 
-(claim vuota  Scorta)
+(claim nuova  Scorta)
 (claim metti  (→ Scorta Nome Nat Scorta))
 (claim togli  (→ Scorta Nome Scorta))
 (claim quanto (→ Scorta Nome Nat))
@@ -68,6 +68,7 @@ a sinistra c'è Lisp.
 (claim mettere-lascia-gli-altri
   (Π ((scorta Scorta) (nome Nome) (altro Nome) (quantità Nat))
     (→ (¬ (≡ nome altro))
+       (¬ (≡ (quanto scorta altro) 0))
        (≡ (quanto (metti scorta nome quantità) altro)
           (quanto scorta altro)))))
 #+end_src
@@ -166,15 +167,15 @@ Dati, senza niente da eseguire. Una legge:
 { "legge": "mettere-lascia-gli-altri",
   "per-ogni": [["scorta", "Scorta"], ["nome", "Nome"],
                ["altro", "Nome"], ["quantità", "Nat"]],
-  "se": [{"diversi": [{"nome": "nome"}, {"nome": "altro"}]}],
+  "se": [
+    {"diversi": [{"nome": "nome"}, {"nome": "altro"}]},
+    {"diversi": [{"op": "quanto", "di": [{"nome": "scorta"}, {"nome": "altro"}]},
+                 {"valore": 0}]}],
   "uguali": [
     {"op": "quanto", "di": [
       {"op": "metti", "di": [{"nome": "scorta"}, {"nome": "nome"}, {"nome": "quantità"}]},
       {"nome": "altro"}]},
-    {"op": "quanto", "di": [{"nome": "scorta"}, {"nome": "altro"}]}],
-  "deve-capitare": [
-    {"diversi": [{"op": "quanto", "di": [{"nome": "scorta"}, {"nome": "altro"}]},
-                 {"valore": 0}]}] }
+    {"op": "quanto", "di": [{"nome": "scorta"}, {"nome": "altro"}]}] }
 #+end_src
 
 Accanto alle leggi ci sono i tipi e le operazioni, con ciò che prendono e
@@ -184,35 +185,30 @@ danno. Da lì il traduttore sa che cosa il progetto deve fornire.
   indovinare che cosa sia =altro=.
 - Porta la versione del formato: un traduttore rifiuta quella che non conosce.
 
-** Le situazioni
+** Il caso che conta
 
 Se i nomi pescati sono troppo vari, =altro= non è quasi mai nella scorta: si
-confronta zero con zero, ed è verde senza aver provato niente. La legge
-dice quindi che cosa *deve capitare*, senza dire come produrlo.
+confronta zero con zero, ed è verde senza aver provato niente. Il caso che conta
+si dice allora nella legge, come condizione: =altro= nella scorta c'è.
 
-Si scrive a parte, e si lega i nomi da sé. Sono quelli della legge, con lo stesso
-tipo: se non lo sono, è un errore.
+*Una legge le cui condizioni non sono quasi mai vere fa fallire il test.* L'obbligo è
+del traduttore, e ognuno usa ciò che il suo framework ha: rapid e Hedgehog si
+arrendono da soli, in Emacs Lisp si contano i casi. Un avviso, un agente lo ignora. E
+«almeno una volta» non basta: può essere un caso, e il test è verde un giorno e rosso
+l'altro.
 
-#+begin_src racket
-(capita mettere-lascia-gli-altri
-  (Π ((scorta Scorta) (altro Nome))
-    (¬ (≡ (quanto scorta altro) 0))))
-#+end_src
+C'era una seconda forma, che diceva a parte quali casi dovevano capitare. È stata
+tolta: non diceva che cosa è vero, e nel disegno non si capiva che cosa ci facesse. La
+condizione dice la stessa cosa con le parole che ci sono già.
 
-*Una situazione che capita troppo poco fa fallire il test.* Un avviso, un agente
-lo ignora. E «almeno una volta» non basta: può essere un caso, e il test è verde
-un giorno e rosso l'altro. La soglia è un caso su venti.
+Una legge senza condizioni non può accorgersi di casi noiosi.
 
-Misurato sul magazzino, 20 prove per riga, con reparti e numeri pescati da 1 a N:
+** Un disegno in Org
 
-|       N | verde | «i casi non provano la legge» |
-|---------+-------+-------------------------------|
-|       2 |    20 |                             0 |
-|       5 |    19 |                             1 |
-|     100 |     0 |                            20 |
-| 1000000 |     0 |                            20 |
-
-Vicino alla soglia il test oscilla ancora: lì vanno cambiati i casi, non la soglia.
+La specifica può stare nel disegno del progetto: la frase, e sotto il =claim=, in un
+blocco =capitolato=. Il resto del file è per chi legge. Un errore ha la riga del disegno,
+e una legge porta il titolo sotto cui sta: chi scrive i test ne fa parte del nome, perché
+due sezioni possono avere una legge con lo stesso.
 
 * Il traduttore
 
@@ -239,7 +235,7 @@ non conosce il modello: ciò che nella specifica è =Type=, in Go è un parametr
 #+begin_src go
 // Code generated from scorta.capitolato. DO NOT EDIT.
 type Fornito[Scorta any, Nome comparable] interface {
-	Vuota() Scorta
+	Nuova() Scorta
 	Metti(Scorta, Nome, int) Scorta
 	Togli(Scorta, Nome) Scorta
 	Quanto(Scorta, Nome) int
@@ -290,7 +286,7 @@ repository: se sono diversi, fallisce.
 | Pie                   | il =claim= come forma della legge, il =Π= che lega ogni nome                     | la prova                                    |
 | Bottega               | il lettore, il controllo dei tipi, =≡=, =¬=, =Nat=, i messaggi d'errore | le prove, il codice Emacs Lisp che ne esce  |
 | Sinopia               | per *costruire* Capitolato: =sinopia-codec= per il JSON, con la legge di andata e ritorno, e uno script che è un piano | i suoi generatori, che servono solo a un traduttore per Emacs Lisp |
-| =sinopia-law-tally=   | l'idea di contare i casi: da lì vengono le situazioni                            |                                             |
+| =sinopia-law-tally=   | l'idea di contare i casi di cui una legge parla                                  |                                             |
 | QuickCheck, Hedgehog  | l'idea che una copertura mancata sia un fallimento                               |                                             |
 | =protoc=              | un intermedio solo, e i traduttori come programmi a parte                        | il formato binario                          |
 | i framework           | generatori, casi, accorciamento del controesempio, resoconto                     | niente: è il loro mestiere                  |
@@ -300,7 +296,7 @@ repository: se sono diversi, fallisce.
 
 - *Non falsificata non è vera.* Dipende dai casi, e quelli li fornisce il
   progetto.
-- *Le situazioni le scrive una persona.* Se ne dimentica una, nessuno lo dice.
+- *Il caso che conta lo sceglie una persona.* Se ne dimentica uno, nessuno lo dice.
 - *La fornitura può mentire.* È lei a dire che cosa vuol dire =quanto= nel
   modello: è corta apposta, e la rilegge una persona.
 - Una specifica ha un solo programma sotto: niente concorrenza, tempi, o
@@ -310,13 +306,13 @@ repository: se sono diversi, fallisce.
 
 * Aperto
 
-1. *Che cosa legge chi vede un test cadere.* Oggi il nome della legge e due
-   chiamate. Una frase in italiano accanto alla legge arriverebbe fin lì, e
-   aiuterebbe chi non programma: vedi [[file:../sito/03-dove-sta.org][dove sta]].
-2. *L'esame della specifica.* Un programma giusto, alterato un'operazione alla volta,
-   dice quali leggi mancano: se le leggi restano verdi, c'è un buco.
-3. *Una soglia sola*, un caso su venti, scritta in ogni traduttore. Forse la dice
-   l'intermedio.
+1. *L'esame della specifica.* Un programma giusto, alterato un'operazione alla volta,
+   dice quali leggi mancano: se le leggi restano verdi, c'è un buco. Oggi si fa a mente:
+   è il quinto passo della [[file:../sito/01-cominciare.org][guida]].
+2. *La soglia.* Un caso su venti per Haskell ed Emacs Lisp; rapid ha la sua, circa uno su
+   dieci. Forse la dice l'intermedio.
+3. *L'uguaglianza in Emacs Lisp.* È sempre =equal=, che non vede le proprietà di un testo.
+   In Go, dove serve, la dà il progetto.
 
 * A che punto è
 

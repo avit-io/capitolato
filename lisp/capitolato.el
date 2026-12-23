@@ -9,7 +9,11 @@
 ;;   (claim NAME TYPE)                an operation the project gives, with (→ TYPE ... TYPE);
 ;;   (claim NAME (Π (BINDER ...) (→ CONDITION ... (≡ A B))))    a law;
 ;;
-;; and (capita LAW (Π (BINDER ...) CONDITION)) says what some case of LAW has to be.
+;; A law is tried on the cases for which its conditions hold.  So the case that matters is said as
+;; a condition: who writes the tests has to make them fail if it hardly ever comes.
+;;
+;; It can also be in a design written in Org: then it is the blocks of source whose language is
+;; capitolato, and all the rest is for who reads.  A law is of the heading it is under.
 ;;
 ;; Bottega says whether they make sense.  It wants a define for each claim, so it is given each
 ;; law with the types and the operations bound by a Π around it.  The parts are those that were
@@ -45,16 +49,15 @@
 
 (defun capitolato--form (syntax)
   "What SYNTAX is: (KIND NAME BODY SYNTAX).
-KIND is `type', `operation', `law' or `capita'."
+KIND is `type', `operation' or `law'."
   (pcase (capitolato--parts syntax)
     (`(,head ,name ,body)
      (pcase (list (capitolato--datum head) (capitolato--datum name) (capitolato--datum body))
        (`(claim ,(and name (pred symbolp)) Type) (list 'type name body syntax))
        (`(claim ,(and name (pred symbolp)) (Π . ,_)) (list 'law name body syntax))
        (`(claim ,(and name (pred symbolp)) ,_) (list 'operation name body syntax))
-       (`(capita ,(and name (pred symbolp)) (Π . ,_)) (list 'capita name body syntax))
-       (_ (capitolato--fail syntax "it is (claim NAME TYPE) or (capita LAW (Π ...))"))))
-    (_ (capitolato--fail syntax "it is (claim NAME TYPE) or (capita LAW (Π ...))"))))
+       (_ (capitolato--fail syntax "it is (claim NAME TYPE)"))))
+    (_ (capitolato--fail syntax "it is (claim NAME TYPE)"))))
 
 (defun capitolato--of (kinds forms)
   "Those of FORMS whose kind is one of KINDS."
@@ -79,11 +82,7 @@ KIND is `type', `operation', `law' or `capita'."
                (funcall here (list (funcall word 'define)
                                    (funcall here (seq-map word (cons name names)))
                                    body)))))
-     (seq-map-indexed (lambda (form k)
-                        (list (if (eq (car form) 'law) (cadr form)
-                                (intern (format "%s/capita-%d" (cadr form) k)))
-                              form))
-                      (capitolato--of '(law capita) forms)))))
+     (seq-map (lambda (form) (list (cadr form) form)) (capitolato--of '(law) forms)))))
 
 (defun capitolato--sensible (forms)
   "FORMS, if Bottega understands every law; or its error."
@@ -148,8 +147,8 @@ CLAIMED and BOUND are those of `capitolato--term'."
      `((diversi . ,(capitolato--equality claimed bound (nth 1 (capitolato--parts syntax))))))
     (_ `((uguali . ,(capitolato--equality claimed bound syntax))))))
 
-(defun capitolato--law (claimed capita form)
-  "The law FORM as data, with those of CAPITA that are about it.
+(defun capitolato--law (claimed form)
+  "The law FORM as data.
 CLAIMED is that of `capitolato--term'."
   (pcase-let* ((`(,_ ,name ,body ,_) form)
                (bound (capitolato--binders claimed body))
@@ -164,30 +163,14 @@ CLAIMED is that of `capitolato--term'."
                                        (vector (symbol-name name) (symbol-name type)))
                                      bound)))
       (se . ,(vconcat (seq-map (lambda (it) (capitolato--condition claimed bound it)) conditions)))
-      (uguali . ,(capitolato--equality claimed bound equality))
-      (deve-capitare
-       . ,(vconcat
-           (seq-keep
-            (pcase-lambda (`(,_ ,about ,body ,_))
-              (when (eq about name)
-                (seq-do (lambda (binder)
-                          (unless (member binder bound)
-                            (capitolato--fail body "`%s' is not bound so by the law `%s'"
-                                              (car binder) name)))
-                        (capitolato--binders claimed body))
-                (capitolato--condition claimed bound (nth 2 (capitolato--parts body)))))
-            capita))))))
+      (uguali . ,(capitolato--equality claimed bound equality)))))
 
-(defun capitolato--data (name forms)
-  "FORMS, those of the specification NAME, as data."
+(defun capitolato--data (name forms heading-of)
+  "FORMS, those of the specification NAME, as data.
+HEADING-OF gives of the syntax of a law the heading it is under, or nil."
   (let ((laws (capitolato--of '(law) forms))
-        (capita (capitolato--of '(capita) forms))
         (claimed (seq-map (lambda (form) (cons (cadr form) (length (car (capitolato--operation form)))))
                           (capitolato--of '(operation) forms))))
-    (seq-do (pcase-lambda (`(,_ ,about ,_ ,syntax))
-              (unless (seq-some (lambda (law) (eq (cadr law) about)) laws)
-                (capitolato--fail syntax "there is no law `%s'" about)))
-            capita)
     `((capitolato . 1)
       (specifica . ,name)
       (tipi . ,(vconcat (seq-map (lambda (form) (symbol-name (cadr form)))
@@ -198,12 +181,45 @@ CLAIMED is that of `capitolato--term'."
                                                                         (car (capitolato--operation form)))))
                                            (dà . ,(symbol-name (cadr (capitolato--operation form))))))
                                        (capitolato--of '(operation) forms))))
-      (leggi . ,(vconcat (seq-map (lambda (law) (capitolato--law claimed capita law)) laws))))))
+      (leggi . ,(vconcat (seq-map (lambda (law)
+                                    (let ((heading (funcall heading-of (nth 3 law))))
+                                      (append (capitolato--law claimed law)
+                                              (and heading `((sezione . ,heading))))))
+                                  laws))))))
+
+;;;; A design in Org
+
+(defun capitolato--org-lines (text)
+  "The lines of TEXT, an Org file, each (LINE HEADING): what is of a specification.
+LINE is empty where it is not in a block of capitolato, so that each line has
+the number it has in the file.  HEADING is the one it is under, or nil."
+  (pcase-let ((case-fold-search t)
+              (`(,lines . ,_)
+               (seq-reduce
+                (pcase-lambda (`(,lines ,heading ,in) line)
+                  (cond ((and in (string-match-p "\\`[ \t]*#\\+end_src" line))
+                         (list (cons (list "" heading) lines) heading nil))
+                        (in (list (cons (list line heading) lines) heading t))
+                        ((string-match "\\`\\*+ +\\(.*?\\) *\\'" line)
+                         (let ((heading (string-trim (match-string 1 line) "=" "=")))
+                           (list (cons (list "" heading) lines) heading nil)))
+                        (t (list (cons (list "" heading) lines) heading
+                                 (string-match-p "\\`[ \t]*#\\+begin_src +capitolato\\_>" line)))))
+                (split-string text "\n")
+                (list nil nil nil))))
+    (reverse lines)))
 
 (defun capitolato-read (text name)
-  "The specification TEXT, whose file is NAME, as data; or an error."
-  (capitolato--data name (capitolato--sensible
-                          (seq-map #'capitolato--form (bottega-read-forms text name)))))
+  "The specification TEXT, whose file is NAME, as data; or an error.
+If NAME is of an Org file, it is what the blocks of capitolato in it say, and
+each law has its heading."
+  (let* ((lines (and (string-suffix-p ".org" name) (capitolato--org-lines text)))
+         (text (if lines (string-join (seq-map #'car lines) "\n") text)))
+    (capitolato--data
+     name
+     (capitolato--sensible (seq-map #'capitolato--form (bottega-read-forms text name)))
+     (lambda (syntax)
+       (nth 1 (nth (1- (aref (bottega--stx-loc syntax) 2)) lines))))))
 
 (defun capitolato-json (data)
   "DATA, of a specification, as a text of JSON."

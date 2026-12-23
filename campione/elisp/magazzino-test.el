@@ -45,7 +45,7 @@ Se passano lo stesso, è il traduttore a non andare.")
 (scorta-leggi-ert
  (apply #'scorta-leggi
         (append (alist-get (getenv "ROTTO") magazzino-test-rotti nil nil #'equal)
-                (list :vuota (lambda () nil)
+                (list :nuova (lambda () nil)
                       :metti #'magazzino-metti
                       :carica #'magazzino-carica
                       :togli #'magazzino-togli
