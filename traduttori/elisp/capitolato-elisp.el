@@ -102,7 +102,9 @@ One that is not in CODE begins with _."
          (function (lambda (code)
                      (format "(lambda %S %S)" (capitolato-elisp--arguments names code) code))))
     (concat
-     (format "   (list (sinopia-law '%s\n                      \"Da %s.\"\n                      %S\n"
+     (format "   (list (sinopia-law '%s/%s\n                      \"Da %s.\"\n                      %S\n"
+             ;; Two specifications can have a law with one name: a test has that of what it is in, too.
+             (or (alist-get 'sezione law) (file-name-sans-extension (alist-get 'specifica spec)))
              (alist-get 'legge law) (alist-get 'specifica spec)
              (cons 'list (seq-map (lambda (it) (capitolato-elisp--case spec it)) used)))
      (format "                      (lambda %S\n" (capitolato-elisp--arguments names (list speaks holds)))
@@ -110,7 +112,7 @@ One that is not in CODE begins with _."
          (format "                        %S))\n" holds)
        (format "                        (or %S\n                            %S)))\n"
                (capitolato-elisp--not speaks) holds))
-     (format "         %s\n" (funcall function speaks))
+     (format "         %s\n" (if (eq speaks t) "#'always" (funcall function speaks)))
      (format "         (list%s))"
              (string-join
               (seq-map (lambda (it)
@@ -149,18 +151,22 @@ Ognuna è una lista: la legge, se parla di un caso, e che cosa deve capitare.\"
 
 (defun @NAME@-rare (law speaks-p situations)
   \"Ciò che di SITUATIONS capita in meno di un caso su @ENOUGH@.
-I casi sono quelli di LAW di cui la legge parla, secondo SPEAKS-P.\"
+I casi sono quelli di LAW di cui la legge parla, secondo SPEAKS-P: se sono meno
+di uno su @ENOUGH@ anche loro, la legge non prova niente, e lo dice.\"
   (let* ((tally (sinopia-law-tally
                  law
                  (lambda (&rest arguments)
-                   (and (apply speaks-p arguments)
-                        (cons 'case
-                              (seq-keep (pcase-lambda (`(,words . ,happens-p))
-                                          (and (apply happens-p arguments) words))
-                                        situations))))))
+                   (cons 'all
+                         (and (apply speaks-p arguments)
+                              (cons 'case
+                                    (seq-keep (pcase-lambda (`(,words . ,happens-p))
+                                                (and (apply happens-p arguments) words))
+                                              situations)))))))
          (often (lambda (class) (alist-get class tally 0 nil #'equal))))
-    (seq-filter (lambda (words) (< (* @ENOUGH@ (funcall often words)) (funcall often 'case)))
-                (seq-map #'car situations))))
+    (append (and (< (* @ENOUGH@ (funcall often 'case)) (funcall often 'all))
+                 '(\"la condizione della legge\"))
+            (seq-filter (lambda (words) (< (* @ENOUGH@ (funcall often words)) (funcall often 'case)))
+                        (seq-map #'car situations)))))
 
 (defun @NAME@-ert (laws)
   \"Fa di LAWS, le leggi con le loro situazioni, dei test di ERT.\"
@@ -168,7 +174,7 @@ I casi sono quelli di LAW di cui la legge parla, secondo SPEAKS-P.\"
    (pcase-lambda (`(,law ,speaks-p ,situations))
      (let ((name (intern (format \"%s-si-prova\" (sinopia-law-name law)))))
        (sinopia-law-ert law)
-       (when situations
+       (when (or situations (not (eq speaks-p #'always)))
          (ert-set-test
           name
           (make-ert-test

@@ -77,4 +77,35 @@
                          "\"deve-capitare\":[{\"uguali\":[{\"op\":\"q\",\"di\":[{\"nome\":\"n\"}]},"
                          "{\"valore\":2}]}]}]}"))))
 
+(defconst capitolato-test-design
+  "* Le parole
+Un nome, =(claim no Type)=, fuori da un blocco non conta.
+#+begin_src capitolato
+(claim N Type)
+(claim q (→ N Nat))
+#+end_src
+** =uno=
+Una frase.
+#+BEGIN_SRC capitolato
+(claim l (Π ((n N)) (≡ (q n) (q n))))
+#+END_SRC
+#+begin_src elisp
+(claim nemmeno questo)
+#+end_src
+"
+  "A design with a specification in it.")
+
+(ert-deftest capitolato-reads-a-design-in-org ()
+  "Only the blocks of capitolato, each law with its heading, and an error at its line."
+  (let ((data (capitolato-read capitolato-test-design "design.org")))
+    (should (equal (alist-get 'tipi data) ["N"]))
+    (should (equal (seq-map (lambda (law) (list (alist-get 'sezione law) (alist-get 'legge law)))
+                            (alist-get 'leggi data))
+                   '(("uno" "l")))))
+  (should (string-prefix-p
+           "design.org:10:32: l: unknown name: m"
+           (condition-case problem
+               (capitolato-read (string-replace "(q n))))" "(q m))))" capitolato-test-design) "design.org")
+             (bottega-error (nth 1 problem))))))
+
 ;;; capitolato-test.el ends here

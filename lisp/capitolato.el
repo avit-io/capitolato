@@ -11,6 +11,9 @@
 ;;
 ;; and (capita LAW (Π (BINDER ...) CONDITION)) says what some case of LAW has to be.
 ;;
+;; It can also be in a design written in Org: then it is the blocks of source whose language is
+;; capitolato, and all the rest is for who reads.  A law is of the heading it is under.
+;;
 ;; Bottega says whether they make sense.  It wants a define for each claim, so it is given each
 ;; law with the types and the operations bound by a Π around it.  The parts are those that were
 ;; read, with their places, so an error is at its line of the specification.
@@ -178,8 +181,9 @@ CLAIMED is that of `capitolato--term'."
                 (capitolato--condition claimed bound (nth 2 (capitolato--parts body)))))
             capita))))))
 
-(defun capitolato--data (name forms)
-  "FORMS, those of the specification NAME, as data."
+(defun capitolato--data (name forms heading-of)
+  "FORMS, those of the specification NAME, as data.
+HEADING-OF gives of the syntax of a law the heading it is under, or nil."
   (let ((laws (capitolato--of '(law) forms))
         (capita (capitolato--of '(capita) forms))
         (claimed (seq-map (lambda (form) (cons (cadr form) (length (car (capitolato--operation form)))))
@@ -198,12 +202,45 @@ CLAIMED is that of `capitolato--term'."
                                                                         (car (capitolato--operation form)))))
                                            (dà . ,(symbol-name (cadr (capitolato--operation form))))))
                                        (capitolato--of '(operation) forms))))
-      (leggi . ,(vconcat (seq-map (lambda (law) (capitolato--law claimed capita law)) laws))))))
+      (leggi . ,(vconcat (seq-map (lambda (law)
+                                    (let ((heading (funcall heading-of (nth 3 law))))
+                                      (append (capitolato--law claimed capita law)
+                                              (and heading `((sezione . ,heading))))))
+                                  laws))))))
+
+;;;; A design in Org
+
+(defun capitolato--org-lines (text)
+  "The lines of TEXT, an Org file, each (LINE HEADING): what is of a specification.
+LINE is empty where it is not in a block of capitolato, so that each line has
+the number it has in the file.  HEADING is the one it is under, or nil."
+  (pcase-let ((case-fold-search t)
+              (`(,lines . ,_)
+               (seq-reduce
+                (pcase-lambda (`(,lines ,heading ,in) line)
+                  (cond ((and in (string-match-p "\\`[ \t]*#\\+end_src" line))
+                         (list (cons (list "" heading) lines) heading nil))
+                        (in (list (cons (list line heading) lines) heading t))
+                        ((string-match "\\`\\*+ +\\(.*?\\) *\\'" line)
+                         (let ((heading (string-trim (match-string 1 line) "=" "=")))
+                           (list (cons (list "" heading) lines) heading nil)))
+                        (t (list (cons (list "" heading) lines) heading
+                                 (string-match-p "\\`[ \t]*#\\+begin_src +capitolato\\_>" line)))))
+                (split-string text "\n")
+                (list nil nil nil))))
+    (reverse lines)))
 
 (defun capitolato-read (text name)
-  "The specification TEXT, whose file is NAME, as data; or an error."
-  (capitolato--data name (capitolato--sensible
-                          (seq-map #'capitolato--form (bottega-read-forms text name)))))
+  "The specification TEXT, whose file is NAME, as data; or an error.
+If NAME is of an Org file, it is what the blocks of capitolato in it say, and
+each law has its heading."
+  (let* ((lines (and (string-suffix-p ".org" name) (capitolato--org-lines text)))
+         (text (if lines (string-join (seq-map #'car lines) "\n") text)))
+    (capitolato--data
+     name
+     (capitolato--sensible (seq-map #'capitolato--form (bottega-read-forms text name)))
+     (lambda (syntax)
+       (nth 1 (nth (1- (aref (bottega--stx-loc syntax) 2)) lines))))))
 
 (defun capitolato-json (data)
   "DATA, of a specification, as a text of JSON."
