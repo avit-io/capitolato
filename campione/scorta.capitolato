@@ -1,0 +1,78 @@
+; Un magazzino: a ogni nome corrisponde una quantità.
+
+(claim Scorta Type)
+(claim Nome Type)
+
+(claim vuota    Scorta)
+(claim metti    (→ Scorta Nome Nat Scorta))
+(claim carica   (→ Scorta Nome Nat Scorta))
+(claim togli    (→ Scorta Nome Scorta))
+(claim quanto   (→ Scorta Nome Nat))
+(claim presente (→ Scorta Nome Bool))
+
+(claim vuota-è-zero
+  (Π ((nome Nome))
+    (≡ (quanto vuota nome) 0)))
+
+(claim messo-si-ritrova
+  (Π ((scorta Scorta) (nome Nome) (quantità Nat))
+    (≡ (quanto (metti scorta nome quantità) nome)
+       quantità)))
+
+(claim tolto-è-zero
+  (Π ((scorta Scorta) (nome Nome))
+    (≡ (quanto (togli scorta nome) nome)
+       0)))
+
+(capita tolto-è-zero
+  (Π ((scorta Scorta) (nome Nome))
+    (≡ (presente scorta nome) true)))
+
+(claim mettere-lascia-gli-altri
+  (Π ((scorta Scorta) (nome Nome) (altro Nome) (quantità Nat))
+    (→ (¬ (≡ nome altro))
+       (≡ (quanto (metti scorta nome quantità) altro)
+          (quanto scorta altro)))))
+
+(capita mettere-lascia-gli-altri
+  (Π ((scorta Scorta) (altro Nome))
+    (¬ (≡ (quanto scorta altro) 0))))
+
+(claim togliere-lascia-gli-altri
+  (Π ((scorta Scorta) (nome Nome) (altro Nome))
+    (→ (¬ (≡ nome altro))
+       (≡ (quanto (togli scorta nome) altro)
+          (quanto scorta altro)))))
+
+(capita togliere-lascia-gli-altri
+  (Π ((scorta Scorta) (altro Nome))
+    (¬ (≡ (quanto scorta altro) 0))))
+
+(capita togliere-lascia-gli-altri
+  (Π ((scorta Scorta) (nome Nome))
+    (≡ (presente scorta nome) true)))
+
+; Un lato somma, e legge la scorta di prima.
+(claim caricare-somma
+  (Π ((scorta Scorta) (nome Nome) (quantità Nat))
+    (≡ (quanto (carica scorta nome quantità) nome)
+       (+ (quanto scorta nome) quantità))))
+
+; Due lati che cambiano la stessa scorta. Prima e dopo sono nomi che un traduttore può volere per sé.
+(claim l-ordine-non-conta
+  (Π ((scorta Scorta) (nome Nome) (altro Nome) (prima Nat) (dopo Nat))
+    (→ (¬ (≡ nome altro))
+       (≡ (quanto (metti (metti scorta nome prima) altro dopo) nome)
+          (quanto (metti (metti scorta altro dopo) nome prima) nome)))))
+
+; Una condizione che è un'uguaglianza, e una su un numero.
+(claim assente-è-zero
+  (Π ((scorta Scorta) (nome Nome))
+    (→ (≡ (presente scorta nome) false)
+       (≡ (quanto scorta nome) 0))))
+
+(claim messo-è-presente
+  (Π ((scorta Scorta) (nome Nome) (quantità Nat))
+    (→ (¬ (≡ quantità 0))
+       (≡ (presente (metti scorta nome quantità) nome)
+          true))))
