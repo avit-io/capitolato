@@ -3,6 +3,7 @@
 package leggi
 
 import (
+	"slices"
 	"testing"
 
 	"pgregory.net/rapid"
@@ -10,7 +11,7 @@ import (
 
 // Fornito lega le parole di scorta.capitolato al modello, e dal modello pesca i casi.
 // Un'operazione può modificare ciò che riceve: dopo, le leggi non lo usano più.
-type Fornito[Scorta any, Nome comparable] interface {
+type Fornito[Scorta any, Nome comparable, Mossa any] interface {
 	Nuova() Scorta
 	Metti(Scorta, Nome, int) Scorta
 	Carica(Scorta, Nome, int) Scorta
@@ -18,12 +19,19 @@ type Fornito[Scorta any, Nome comparable] interface {
 	Quanto(Scorta, Nome) int
 	Presente(Scorta, Nome) bool
 	Vuota(Scorta) bool
+	Nomi(Scorta) []Nome
+	UnoDiOgnuno(Scorta, []Nome) Scorta
+	Avvisa(Nome) Mossa
+	Ordina(Nome, int) Mossa
+	DaFare(Scorta, Nome) []Mossa
 
 	CasoNome() *rapid.Generator[Nome]
 	CasoScorta() *rapid.Generator[Scorta]
 	CasoQuantità() *rapid.Generator[int]
 	CasoPrima() *rapid.Generator[int]
 	CasoDopo() *rapid.Generator[int]
+	CasoPrimi() *rapid.Generator[[]Nome]
+	CasoAltri() *rapid.Generator[[]Nome]
 
 	// Ciò che una legge dice che c'è, lo dà il progetto. Il test non lo cerca: lo prova.
 	// Da qui non si cambia ciò che si riceve, e non lo si dà indietro: semmai una copia.
@@ -43,12 +51,21 @@ type Fornito[Scorta any, Nome comparable] interface {
 	// «una-con-due-cose» dice che c'è: altro.
 	AltroUnaConDueCose(scorta Scorta, nome Nome) Nome
 
+	// «chi-c-è-è-in-elenco» dice che c'è: prima-di-lui.
+	PrimaDiLuiChiCÈÈInElenco(scorta Scorta, nome Nome) []Nome
+
+	// «chi-c-è-è-in-elenco» dice che c'è: dopo-di-lui.
+	DopoDiLuiChiCÈÈInElenco(scorta Scorta, nome Nome, primaDiLui []Nome) []Nome
+
 	// Uguale a quello che riceve; cambiare l'uno non cambia l'altro.
 	CopiaScorta(Scorta) Scorta
+
+	// Se due valori sono uguali per chi li usa, anche se non sono lo stesso.
+	UgualiMossa(Mossa, Mossa) bool
 }
 
 // Prova prova ogni legge di scorta.capitolato.
-func Prova[Scorta any, Nome comparable](t *testing.T, f Fornito[Scorta, Nome]) {
+func Prova[Scorta any, Nome comparable, Mossa any](t *testing.T, f Fornito[Scorta, Nome, Mossa]) {
 	t.Run("una-nuova-è-vuota", func(t *testing.T) { provaUnaNuovaÈVuota(t, f) })
 	t.Run("messo-si-ritrova", func(t *testing.T) { provaMessoSiRitrova(t, f) })
 	t.Run("tolto-è-zero", func(t *testing.T) { provaToltoÈZero(t, f) })
@@ -67,9 +84,14 @@ func Prova[Scorta any, Nome comparable](t *testing.T, f Fornito[Scorta, Nome]) {
 	t.Run("in-una-nuova-non-c-è-niente", func(t *testing.T) { provaInUnaNuovaNonCÈNiente(t, f) })
 	t.Run("togliere-toglie-solo-quello/1", func(t *testing.T) { provaTogliereToglieSoloQuello1(t, f) })
 	t.Run("togliere-toglie-solo-quello/2", func(t *testing.T) { provaTogliereToglieSoloQuello2(t, f) })
+	t.Run("se-manca-si-avvisa-e-poi-si-ordina", func(t *testing.T) { provaSeMancaSiAvvisaEPoiSiOrdina(t, f) })
+	t.Run("se-c-è-non-c-è-da-fare", func(t *testing.T) { provaSeCÈNonCÈDaFare(t, f) })
+	t.Run("chi-c-è-è-in-elenco", func(t *testing.T) { provaChiCÈÈInElenco(t, f) })
+	t.Run("un-nome-nuovo-allunga-l-elenco", func(t *testing.T) { provaUnNomeNuovoAllungaLElenco(t, f) })
+	t.Run("in-due-volte-è-lo-stesso", func(t *testing.T) { provaInDueVolteÈLoStesso(t, f) })
 }
 
-func provaUnaNuovaÈVuota[Scorta any, Nome comparable](t *testing.T, f Fornito[Scorta, Nome]) {
+func provaUnaNuovaÈVuota[Scorta any, Nome comparable, Mossa any](t *testing.T, f Fornito[Scorta, Nome, Mossa]) {
 	rapid.Check(t, func(t *rapid.T) {
 		nome := f.CasoNome().Draw(t, "nome")
 
@@ -80,7 +102,7 @@ func provaUnaNuovaÈVuota[Scorta any, Nome comparable](t *testing.T, f Fornito[S
 	})
 }
 
-func provaMessoSiRitrova[Scorta any, Nome comparable](t *testing.T, f Fornito[Scorta, Nome]) {
+func provaMessoSiRitrova[Scorta any, Nome comparable, Mossa any](t *testing.T, f Fornito[Scorta, Nome, Mossa]) {
 	rapid.Check(t, func(t *rapid.T) {
 		scorta := f.CasoScorta().Draw(t, "scorta")
 		nome := f.CasoNome().Draw(t, "nome")
@@ -93,7 +115,7 @@ func provaMessoSiRitrova[Scorta any, Nome comparable](t *testing.T, f Fornito[Sc
 	})
 }
 
-func provaToltoÈZero[Scorta any, Nome comparable](t *testing.T, f Fornito[Scorta, Nome]) {
+func provaToltoÈZero[Scorta any, Nome comparable, Mossa any](t *testing.T, f Fornito[Scorta, Nome, Mossa]) {
 	rapid.Check(t, func(t *rapid.T) {
 		scorta := f.CasoScorta().Draw(t, "scorta")
 		nome := f.CasoNome().Draw(t, "nome")
@@ -108,7 +130,7 @@ func provaToltoÈZero[Scorta any, Nome comparable](t *testing.T, f Fornito[Scort
 	})
 }
 
-func provaMettereLasciaGliAltri[Scorta any, Nome comparable](t *testing.T, f Fornito[Scorta, Nome]) {
+func provaMettereLasciaGliAltri[Scorta any, Nome comparable, Mossa any](t *testing.T, f Fornito[Scorta, Nome, Mossa]) {
 	rapid.Check(t, func(t *rapid.T) {
 		scorta := f.CasoScorta().Draw(t, "scorta")
 		nome := f.CasoNome().Draw(t, "nome")
@@ -129,7 +151,7 @@ func provaMettereLasciaGliAltri[Scorta any, Nome comparable](t *testing.T, f For
 	})
 }
 
-func provaMettereNonNePortaAltri[Scorta any, Nome comparable](t *testing.T, f Fornito[Scorta, Nome]) {
+func provaMettereNonNePortaAltri[Scorta any, Nome comparable, Mossa any](t *testing.T, f Fornito[Scorta, Nome, Mossa]) {
 	rapid.Check(t, func(t *rapid.T) {
 		scorta := f.CasoScorta().Draw(t, "scorta")
 		nome := f.CasoNome().Draw(t, "nome")
@@ -149,7 +171,7 @@ func provaMettereNonNePortaAltri[Scorta any, Nome comparable](t *testing.T, f Fo
 	})
 }
 
-func provaTogliereLasciaGliAltri[Scorta any, Nome comparable](t *testing.T, f Fornito[Scorta, Nome]) {
+func provaTogliereLasciaGliAltri[Scorta any, Nome comparable, Mossa any](t *testing.T, f Fornito[Scorta, Nome, Mossa]) {
 	rapid.Check(t, func(t *rapid.T) {
 		scorta := f.CasoScorta().Draw(t, "scorta")
 		nome := f.CasoNome().Draw(t, "nome")
@@ -169,7 +191,7 @@ func provaTogliereLasciaGliAltri[Scorta any, Nome comparable](t *testing.T, f Fo
 	})
 }
 
-func provaCaricareSomma[Scorta any, Nome comparable](t *testing.T, f Fornito[Scorta, Nome]) {
+func provaCaricareSomma[Scorta any, Nome comparable, Mossa any](t *testing.T, f Fornito[Scorta, Nome, Mossa]) {
 	rapid.Check(t, func(t *rapid.T) {
 		scorta := f.CasoScorta().Draw(t, "scorta")
 		nome := f.CasoNome().Draw(t, "nome")
@@ -183,7 +205,7 @@ func provaCaricareSomma[Scorta any, Nome comparable](t *testing.T, f Fornito[Sco
 	})
 }
 
-func provaLOrdineNonConta[Scorta any, Nome comparable](t *testing.T, f Fornito[Scorta, Nome]) {
+func provaLOrdineNonConta[Scorta any, Nome comparable, Mossa any](t *testing.T, f Fornito[Scorta, Nome, Mossa]) {
 	rapid.Check(t, func(t *rapid.T) {
 		scorta := f.CasoScorta().Draw(t, "scorta")
 		nome := f.CasoNome().Draw(t, "nome")
@@ -202,7 +224,7 @@ func provaLOrdineNonConta[Scorta any, Nome comparable](t *testing.T, f Fornito[S
 	})
 }
 
-func provaAssenteÈZero[Scorta any, Nome comparable](t *testing.T, f Fornito[Scorta, Nome]) {
+func provaAssenteÈZero[Scorta any, Nome comparable, Mossa any](t *testing.T, f Fornito[Scorta, Nome, Mossa]) {
 	rapid.Check(t, func(t *rapid.T) {
 		scorta := f.CasoScorta().Draw(t, "scorta")
 		nome := f.CasoNome().Draw(t, "nome")
@@ -217,7 +239,7 @@ func provaAssenteÈZero[Scorta any, Nome comparable](t *testing.T, f Fornito[Sco
 	})
 }
 
-func provaMessoÈPresente[Scorta any, Nome comparable](t *testing.T, f Fornito[Scorta, Nome]) {
+func provaMessoÈPresente[Scorta any, Nome comparable, Mossa any](t *testing.T, f Fornito[Scorta, Nome, Mossa]) {
 	rapid.Check(t, func(t *rapid.T) {
 		scorta := f.CasoScorta().Draw(t, "scorta")
 		nome := f.CasoNome().Draw(t, "nome")
@@ -233,7 +255,7 @@ func provaMessoÈPresente[Scorta any, Nome comparable](t *testing.T, f Fornito[S
 	})
 }
 
-func provaSeNonÈVuotaQualcosaCÈ[Scorta any, Nome comparable](t *testing.T, f Fornito[Scorta, Nome]) {
+func provaSeNonÈVuotaQualcosaCÈ[Scorta any, Nome comparable, Mossa any](t *testing.T, f Fornito[Scorta, Nome, Mossa]) {
 	rapid.Check(t, func(t *rapid.T) {
 		scorta := f.CasoScorta().Draw(t, "scorta")
 		if f.Vuota(scorta) {
@@ -249,7 +271,7 @@ func provaSeNonÈVuotaQualcosaCÈ[Scorta any, Nome comparable](t *testing.T, f F
 	})
 }
 
-func provaSeNienteCÈÈVuota[Scorta any, Nome comparable](t *testing.T, f Fornito[Scorta, Nome]) {
+func provaSeNienteCÈÈVuota[Scorta any, Nome comparable, Mossa any](t *testing.T, f Fornito[Scorta, Nome, Mossa]) {
 	rapid.Check(t, func(t *rapid.T) {
 		scorta := f.CasoScorta().Draw(t, "scorta")
 		nome := f.NomeSeNienteCÈÈVuota(scorta)
@@ -265,7 +287,7 @@ func provaSeNienteCÈÈVuota[Scorta any, Nome comparable](t *testing.T, f Fornit
 	})
 }
 
-func provaUnaConDueCose1[Scorta any, Nome comparable](t *testing.T, f Fornito[Scorta, Nome]) {
+func provaUnaConDueCose1[Scorta any, Nome comparable, Mossa any](t *testing.T, f Fornito[Scorta, Nome, Mossa]) {
 	rapid.Check(t, func(t *rapid.T) {
 		scorta := f.ScortaUnaConDueCose()
 		t.Logf("scorta, che dà il progetto: %v", scorta)
@@ -280,7 +302,7 @@ func provaUnaConDueCose1[Scorta any, Nome comparable](t *testing.T, f Fornito[Sc
 	})
 }
 
-func provaUnaConDueCose2[Scorta any, Nome comparable](t *testing.T, f Fornito[Scorta, Nome]) {
+func provaUnaConDueCose2[Scorta any, Nome comparable, Mossa any](t *testing.T, f Fornito[Scorta, Nome, Mossa]) {
 	rapid.Check(t, func(t *rapid.T) {
 		scorta := f.ScortaUnaConDueCose()
 		t.Logf("scorta, che dà il progetto: %v", scorta)
@@ -294,7 +316,7 @@ func provaUnaConDueCose2[Scorta any, Nome comparable](t *testing.T, f Fornito[Sc
 	})
 }
 
-func provaUnaConDueCose3[Scorta any, Nome comparable](t *testing.T, f Fornito[Scorta, Nome]) {
+func provaUnaConDueCose3[Scorta any, Nome comparable, Mossa any](t *testing.T, f Fornito[Scorta, Nome, Mossa]) {
 	rapid.Check(t, func(t *rapid.T) {
 		scorta := f.ScortaUnaConDueCose()
 		t.Logf("scorta, che dà il progetto: %v", scorta)
@@ -310,7 +332,7 @@ func provaUnaConDueCose3[Scorta any, Nome comparable](t *testing.T, f Fornito[Sc
 	})
 }
 
-func provaInUnaNuovaNonCÈNiente[Scorta any, Nome comparable](t *testing.T, f Fornito[Scorta, Nome]) {
+func provaInUnaNuovaNonCÈNiente[Scorta any, Nome comparable, Mossa any](t *testing.T, f Fornito[Scorta, Nome, Mossa]) {
 	rapid.Check(t, func(t *rapid.T) {
 		nome := f.CasoNome().Draw(t, "nome")
 
@@ -321,7 +343,7 @@ func provaInUnaNuovaNonCÈNiente[Scorta any, Nome comparable](t *testing.T, f Fo
 	})
 }
 
-func provaTogliereToglieSoloQuello1[Scorta any, Nome comparable](t *testing.T, f Fornito[Scorta, Nome]) {
+func provaTogliereToglieSoloQuello1[Scorta any, Nome comparable, Mossa any](t *testing.T, f Fornito[Scorta, Nome, Mossa]) {
 	rapid.Check(t, func(t *rapid.T) {
 		scorta := f.CasoScorta().Draw(t, "scorta")
 		nome := f.CasoNome().Draw(t, "nome")
@@ -333,7 +355,7 @@ func provaTogliereToglieSoloQuello1[Scorta any, Nome comparable](t *testing.T, f
 	})
 }
 
-func provaTogliereToglieSoloQuello2[Scorta any, Nome comparable](t *testing.T, f Fornito[Scorta, Nome]) {
+func provaTogliereToglieSoloQuello2[Scorta any, Nome comparable, Mossa any](t *testing.T, f Fornito[Scorta, Nome, Mossa]) {
 	rapid.Check(t, func(t *rapid.T) {
 		scorta := f.CasoScorta().Draw(t, "scorta")
 		nome := f.CasoNome().Draw(t, "nome")
@@ -348,6 +370,88 @@ func provaTogliereToglieSoloQuello2[Scorta any, Nome comparable](t *testing.T, f
 		dopo := f.Presente(f.Togli(scorta, nome), altro)
 		if !dopo {
 			t.Fatalf("f.Presente(f.Togli(scorta, nome), altro) è %v, e doveva essere true", dopo)
+		}
+	})
+}
+
+func provaSeMancaSiAvvisaEPoiSiOrdina[Scorta any, Nome comparable, Mossa any](t *testing.T, f Fornito[Scorta, Nome, Mossa]) {
+	rapid.Check(t, func(t *rapid.T) {
+		scorta := f.CasoScorta().Draw(t, "scorta")
+		nome := f.CasoNome().Draw(t, "nome")
+		if f.Presente(scorta, nome) {
+			t.Skip("la legge non ne parla")
+		}
+
+		uno := f.DaFare(scorta, nome)
+		altro := []Mossa{f.Avvisa(nome), f.Ordina(nome, 10)}
+		if !slices.EqualFunc(altro, uno, f.UgualiMossa) {
+			t.Fatalf("f.DaFare(scorta, nome) è %v, []Mossa{f.Avvisa(nome), f.Ordina(nome, 10)} è %v", uno, altro)
+		}
+	})
+}
+
+func provaSeCÈNonCÈDaFare[Scorta any, Nome comparable, Mossa any](t *testing.T, f Fornito[Scorta, Nome, Mossa]) {
+	rapid.Check(t, func(t *rapid.T) {
+		scorta := f.CasoScorta().Draw(t, "scorta")
+		nome := f.CasoNome().Draw(t, "nome")
+		if !f.Presente(scorta, nome) {
+			t.Skip("la legge non ne parla")
+		}
+
+		uno := f.DaFare(scorta, nome)
+		if len(uno) != 0 {
+			t.Fatalf("f.DaFare(scorta, nome) è %v, e doveva essere vuota", uno)
+		}
+	})
+}
+
+func provaChiCÈÈInElenco[Scorta any, Nome comparable, Mossa any](t *testing.T, f Fornito[Scorta, Nome, Mossa]) {
+	rapid.Check(t, func(t *rapid.T) {
+		scorta := f.CasoScorta().Draw(t, "scorta")
+		nome := f.CasoNome().Draw(t, "nome")
+		if !f.Presente(scorta, nome) {
+			t.Skip("la legge non ne parla")
+		}
+		primaDiLui := f.PrimaDiLuiChiCÈÈInElenco(scorta, nome)
+		t.Logf("prima-di-lui, che dà il progetto: %v", primaDiLui)
+		dopoDiLui := f.DopoDiLuiChiCÈÈInElenco(scorta, nome, primaDiLui)
+		t.Logf("dopo-di-lui, che dà il progetto: %v", dopoDiLui)
+
+		uno := f.Nomi(scorta)
+		altro := slices.Concat(primaDiLui, slices.Concat([]Nome{nome}, dopoDiLui))
+		if !slices.Equal(altro, uno) {
+			t.Fatalf("f.Nomi(scorta) è %v, slices.Concat(primaDiLui, slices.Concat([]Nome{nome}, dopoDiLui)) è %v", uno, altro)
+		}
+	})
+}
+
+func provaUnNomeNuovoAllungaLElenco[Scorta any, Nome comparable, Mossa any](t *testing.T, f Fornito[Scorta, Nome, Mossa]) {
+	rapid.Check(t, func(t *rapid.T) {
+		scorta := f.CasoScorta().Draw(t, "scorta")
+		nome := f.CasoNome().Draw(t, "nome")
+		if f.Presente(scorta, nome) {
+			t.Skip("la legge non ne parla")
+		}
+
+		prima := len(f.Nomi(scorta)) + 1
+		dopo := len(f.Nomi(f.Metti(scorta, nome, 1)))
+		if dopo != prima {
+			t.Fatalf("len(f.Nomi(scorta)) + 1 è %v, len(f.Nomi(f.Metti(scorta, nome, 1))) è %v", prima, dopo)
+		}
+	})
+}
+
+func provaInDueVolteÈLoStesso[Scorta any, Nome comparable, Mossa any](t *testing.T, f Fornito[Scorta, Nome, Mossa]) {
+	rapid.Check(t, func(t *rapid.T) {
+		scorta := f.CasoScorta().Draw(t, "scorta")
+		primi := f.CasoPrimi().Draw(t, "primi")
+		altri := f.CasoAltri().Draw(t, "altri")
+		nome := f.CasoNome().Draw(t, "nome")
+
+		uno := f.Quanto(f.UnoDiOgnuno(f.CopiaScorta(scorta), slices.Concat(primi, altri)), nome)
+		altro := f.Quanto(f.UnoDiOgnuno(f.UnoDiOgnuno(f.CopiaScorta(scorta), slices.Clone(primi)), slices.Clone(altri)), nome)
+		if altro != uno {
+			t.Fatalf("f.Quanto(f.UnoDiOgnuno(f.CopiaScorta(scorta), slices.Concat(primi, altri)), nome) è %v, f.Quanto(f.UnoDiOgnuno(f.UnoDiOgnuno(f.CopiaScorta(scorta), slices.Clone(primi)), slices.Clone(altri)), nome) è %v", uno, altro)
 		}
 	})
 }

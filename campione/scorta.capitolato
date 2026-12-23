@@ -10,6 +10,14 @@
 (claim quanto   (→ Scorta Nome Nat))
 (claim presente (→ Scorta Nome Bool))
 (claim vuota    (→ Scorta Bool))
+(claim nomi     (→ Scorta (List Nome)))
+(claim uno-di-ognuno (→ Scorta (List Nome) Scorta))
+
+; Ciò che c'è da fare è un valore: qui non si fa, si dice.
+(claim Mossa Type)
+(claim avvisa  (→ Nome Mossa))
+(claim ordina  (→ Nome Nat Mossa))
+(claim da-fare (→ Scorta Nome (List Mossa)))
 
 (claim una-nuova-è-vuota
   (Π ((nome Nome))
@@ -107,3 +115,35 @@
        (→ (¬ (≡ nome altro))
           (≡ (presente scorta altro) true)
           (≡ (presente (togli scorta nome) altro) true)))))
+
+; Le liste. Di ciò che c'è da fare conta anche l'ordine: prima si avvisa, poi se ne ordinano dieci.
+(claim se-manca-si-avvisa-e-poi-si-ordina
+  (Π ((scorta Scorta) (nome Nome))
+    (→ (≡ (presente scorta nome) false)
+       (≡ (da-fare scorta nome)
+          (list (avvisa nome) (ordina nome 10))))))
+
+(claim se-c-è-non-c-è-da-fare
+  (Π ((scorta Scorta) (nome Nome))
+    (→ (≡ (presente scorta nome) true)
+       (≡ (da-fare scorta nome) nil))))
+
+; Che un nome è in elenco: l'elenco è ciò che viene prima, il nome, e ciò che viene dopo.
+(claim chi-c-è-è-in-elenco
+  (Π ((scorta Scorta) (nome Nome))
+    (→ (≡ (presente scorta nome) true)
+       (Σ (List Nome) (λ (prima-di-lui)
+         (Σ (List Nome) (λ (dopo-di-lui)
+           (≡ (nomi scorta)
+              (++ prima-di-lui (:: nome dopo-di-lui))))))))))
+
+(claim un-nome-nuovo-allunga-l-elenco
+  (Π ((scorta Scorta) (nome Nome))
+    (→ (≡ (presente scorta nome) false)
+       (≡ (length (nomi (metti scorta nome 1)))
+          (+ (length (nomi scorta)) 1)))))
+
+(claim in-due-volte-è-lo-stesso
+  (Π ((scorta Scorta) (primi (List Nome)) (altri (List Nome)) (nome Nome))
+    (≡ (quanto (uno-di-ognuno scorta (++ primi altri)) nome)
+       (quanto (uno-di-ognuno (uno-di-ognuno scorta primi) altri) nome))))
