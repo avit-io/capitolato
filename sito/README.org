@@ -1,0 +1,57 @@
+#+title: Capitolato
+#+subtitle: Leggi scritte una volta, provate nel linguaggio di chi le deve rispettare
+#+repository: https://github.com/avit-io/capitolato
+
+Chi commissionava un affresco non diceva al pittore come stendere il
+colore. Scriveva che cosa l'opera doveva essere: quali figure, quanto
+azzurro, entro quando. Quel documento è il capitolato.
+
+Oggi il pittore è sempre più spesso un agente che scrive codice. Lavora
+in fretta, e riempie da sé ciò che non gli hai detto. Serve di nuovo un
+capitolato: una pagina che una persona legge, e che una macchina può
+usare per dire «qui no».
+
+* Una legge
+
+Un magazzino: a ogni nome corrisponde una quantità. Mettere un nome non
+deve cambiare gli altri.
+
+#+begin_src racket
+(claim Scorta Type)
+(claim Nome Type)
+
+(claim metti  (→ Scorta Nome Nat Scorta))
+(claim quanto (→ Scorta Nome Nat))
+
+(claim mettere-lascia-gli-altri
+  (Π ((scorta Scorta) (nome Nome) (altro Nome) (quantità Nat))
+    (→ (¬ (≡ nome altro))
+       (≡ (quanto (metti scorta nome quantità) altro)
+          (quanto scorta altro)))))
+#+end_src
+
+Si legge così: per ogni scorta, due nomi e una quantità, se i due nomi
+sono diversi, quanto c'è del secondo dopo aver messo il primo è quanto
+ce n'era.
+
+È la forma dei =claim= di Pie, il linguaggio di /The Little Typer/, e di
+[[https://avit-io.github.io/bottega/][Bottega]]. Lì a un =claim= segue la sua dimostrazione. Qui no: *il
+programma lo scrive un altro, e la macchina prova a smentire la legge*.
+Se in cento casi non ci riesce, la legge non è dimostrata: non è stata
+falsificata. È meno, e vale anche per un programma in Go.
+
+* La strada
+
+1. *Scrivi le leggi.* Un agente può proporle; le approvi tu.
+2. *Bottega le controlla*: dice se hanno senso, non se sono vere.
+3. *Un traduttore ne fa dei test*, per il framework che il progetto usa
+   già.
+4. *Il progetto dice due cose*: che cosa vogliono dire le parole della
+   legge nel suo modello, e da dove si pescano i casi.
+5. *I test cercano un caso che non torna.*
+
+* Le pagine
+
+1. [[file:01-scrivere.org][Scrivere una legge]]: sei regole, e ciò che una legge non può dire.
+2. [[file:02-tradurre.org][Tradurre]]: dal =claim= a un test in Go, Haskell o Emacs Lisp.
+3. [[file:03-dove-sta.org][Dove sta]]: rispetto a user story, Gherkin, e gli altri modi di dire che cosa si vuole.

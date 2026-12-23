@@ -1,0 +1,331 @@
+#+title: Capitolato: il disegno
+#+subtitle: Leggi scritte una volta, provate nel linguaggio di chi le deve rispettare
+
+Il capitolato è il documento in cui chi commissiona dice che cosa il lavoro
+deve essere, non come si fa.
+
+* L'idea
+
+Il codice lo scrive sempre più spesso un agente. Chi lo chiede deve poter
+dire che cosa deve essere vero, in una forma che una persona legge e una
+macchina prova.
+
+La forma è il =claim= di Pie e di Bottega. Tre affermazioni:
+
+1. *La specifica è fatta di soli =claim=.* Il =define= lo scrive l'agente,
+   nel linguaggio del progetto.
+2. *Una legge non si dimostra, si prova a falsificarla.* È meno di un
+   teorema: dice che nessun caso provato l'ha smentita, e niente di più.
+3. *Dei test, ognuno scrive ciò di cui risponde.* Che cosa è vero lo dice
+   la specifica; quali casi provare, il progetto; come si scrive un test,
+   il traduttore.
+4. *Il dominio sta nel modello, e in nessun altro posto.* La specifica non
+   ha tipi suoi e i test nemmeno: usano quelli del modello.
+
+* Le parole
+
+| Parola      | Che cos'è                                                                    |
+|-------------+------------------------------------------------------------------------------|
+| specifica   | un file di =claim=, senza =define=                                           |
+| modello     | i tipi e le funzioni del progetto, scritti come vuole il progetto            |
+| operazione  | un =claim= che il programma deve fornire: =metti=, =quanto=                  |
+| legge       | un =claim= che dice che cosa deve essere vero                                |
+| caso        | un valore per ogni nome legato dal =Π= di una legge                          |
+| situazione  | ciò che deve capitare in almeno un caso, perché la legge abbia provato qualcosa |
+| intermedio  | la specifica controllata, come dati in JSON                                  |
+| traduttore  | un programma che dall'intermedio scrive i test per un framework              |
+| fornitura   | il file del progetto che lega le parole della specifica al modello, e ne pesca i casi |
+
+* La strada
+
+#+begin_example
+ la specifica ──▶ controllo ──▶ intermedio ──▶ traduttore ──▶ test generati
+ (la scrivi tu)   (Bottega)     (JSON)         (del progetto)       │
+                                                                    ▼
+                                             fornitura (tua) ──▶ si eseguono
+#+end_example
+
+Capitolato è il controllo e l'intermedio. Tutto ciò che sta a destra
+dell'intermedio può essere scritto in qualunque linguaggio, e non sa che
+a sinistra c'è Lisp.
+
+* La specifica
+
+#+begin_src racket
+(claim Scorta Type)
+(claim Nome Type)
+
+(claim vuota  Scorta)
+(claim metti  (→ Scorta Nome Nat Scorta))
+(claim togli  (→ Scorta Nome Scorta))
+(claim quanto (→ Scorta Nome Nat))
+
+(claim tolto-è-zero
+  (Π ((scorta Scorta) (nome Nome))
+    (≡ (quanto (togli scorta nome) nome)
+       0)))
+
+(claim mettere-lascia-gli-altri
+  (Π ((scorta Scorta) (nome Nome) (altro Nome) (quantità Nat))
+    (→ (¬ (≡ nome altro))
+       (≡ (quanto (metti scorta nome quantità) altro)
+          (quanto scorta altro)))))
+#+end_src
+
+=(claim Scorta Type)= dice che il tipo c'è, e non dice quale: è del modello.
+
+** Il modello resta libero
+
+Una specifica scritta male scrive il dominio al posto del modello. Due regole
+la tengono al suo posto.
+
+- *Un tipo è concreto solo se una legge ci calcola.* =Nat= serve, perché le
+  leggi dicono =0= e confrontano quantità. Di un nome basta sapere se è lo
+  stesso di un altro: allora è =(claim Nome Type)=, e non =String=. Nel modello
+  sarà una stringa, un codice con un reparto e un numero, o altro.
+- *Le operazioni sono domande, non metodi.* =quanto= dice che si deve poter
+  sapere quanto ce n'è. Il modello può non avere niente con quel nome: è la
+  fornitura che risponde, con ciò che il modello ha.
+
+Per ogni =claim= senza legge ci si chiede: se lo tolgo, quale legge non si può
+più dire? Se nessuna, sta obbligando il modello per niente.
+
+Provato in Go con una legge sola: lo stesso file di test, senza toccarlo, va bene
+per una mappa da stringhe a numeri e per un registro di movimenti che si modifica
+sul posto, con codici che sono una struttura.
+
+** Niente =define=
+
+Una parola che aiuta a dire una legge, come =scaduto= o =stesso-reparto=, è un
+=claim= come gli altri. Non si definisce qui, in un linguaggio che il progetto
+non usa: che cosa voglia dire lo sa il modello, e lo lega la fornitura.
+
+Il prezzo: se il modello intende =scaduto= male, la legge non se ne accorge. Ciò
+che conta di quella parola va detto con una legge sua.
+
+** Come si scrive
+
+1. *Niente variabili libere.* Ogni nome ha un =claim=, o lo lega un =Π= con
+   il tipo accanto.
+2. *I nomi sono parole*, non lettere.
+3. *Si omette solo ciò che si ricava da un =claim=*: il tipo di =≡=, che lo
+   decide ciò che si confronta.
+4. *Un =Maybe= in una legge è un sospetto.* Prima si guarda se
+   l'operazione risponde a due domande insieme: c'è? e quanto?
+5. *Meno cose nomina una legge, più casi copre.*
+
+** Che cosa può dire
+
+Una legge è un =Π=, zero o più condizioni, e un'uguaglianza. Le condizioni
+sono uguaglianze, o la loro negazione. Le parole che non sono del modello sono
+quelle che ogni linguaggio ha: i numeri, =true=, =false= e =+=, con i tipi =Nat= e
+=Bool=. Resta fuori ciò che dei casi non
+possono smentire:
+
+- =Σ=, «esiste»: non averlo trovato non vuol dire che non c'è;
+- l'uguaglianza fra due funzioni.
+
+Queste Bottega le accetta, perché per lui hanno senso. Le rifiuta
+Capitolato, e dice perché.
+
+Confrontare due valori di un tipo del modello si può, ma costa: il modello deve
+saper dire quando sono uguali. Per =Nome= è naturale. Per =Scorta= di solito no:
+si confronta ciò che se ne vede. L'intermedio elenca i tipi a cui una legge lo
+chiede, così si vede che cosa si sta pretendendo.
+
+* Il controllo
+
+Bottega non cambia, e non sa che Capitolato esiste. Da solo rifiuta una
+specifica (=claim without define=), e fa bene: per lui sarebbe un teorema
+creduto sulla parola. Capitolato gli passa ogni legge con le operazioni
+legate da un =Π= esterno:
+
+#+begin_src racket
+(claim tolto-è-zero (Π ((Scorta Type) (Nome Type) … (quanto (→ Scorta Nome Nat))) Type))
+(define (tolto-è-zero Scorta Nome … quanto)
+  (Π ((scorta Scorta) (nome Nome)) (≡ (quanto (togli scorta nome) nome) 0)))
+#+end_src
+
+Quello che Bottega controlla è che la legge *abbia senso*, non che sia
+vera. Una specifica non passa mai per una dimostrazione.
+
+Provato a mano sulla scorta, con Bottega com'è oggi:
+
+| Nella specifica                       | La risposta                               |
+|---------------------------------------+-------------------------------------------|
+| le cinque leggi, scritte bene         | =checked=                                 |
+| =nomme= al posto di =altro=           | =unknown name: nomme=                     |
+| un argomento di troppo a =quanto=     | =too many arguments in (quanto …)=        |
+| un nome confrontato con una quantità  | =nome: expected Nat, found …=, il suo tipo |
+
+* L'intermedio
+
+Dati, senza niente da eseguire. Una legge:
+
+#+begin_src json
+{ "legge": "mettere-lascia-gli-altri",
+  "per-ogni": [["scorta", "Scorta"], ["nome", "Nome"],
+               ["altro", "Nome"], ["quantità", "Nat"]],
+  "se": [{"diversi": [{"nome": "nome"}, {"nome": "altro"}]}],
+  "uguali": [
+    {"op": "quanto", "di": [
+      {"op": "metti", "di": [{"nome": "scorta"}, {"nome": "nome"}, {"nome": "quantità"}]},
+      {"nome": "altro"}]},
+    {"op": "quanto", "di": [{"nome": "scorta"}, {"nome": "altro"}]}],
+  "deve-capitare": [
+    {"diversi": [{"op": "quanto", "di": [{"nome": "scorta"}, {"nome": "altro"}]},
+                 {"valore": 0}]}] }
+#+end_src
+
+Accanto alle leggi ci sono i tipi e le operazioni, con ciò che prendono e
+danno. Da lì il traduttore sa che cosa il progetto deve fornire.
+
+- Un nome, un'operazione e un valore si distinguono sempre: nessuno deve
+  indovinare che cosa sia =altro=.
+- Porta la versione del formato: un traduttore rifiuta quella che non conosce.
+
+** Le situazioni
+
+Se i nomi pescati sono troppo vari, =altro= non è quasi mai nella scorta: si
+confronta zero con zero, ed è verde senza aver provato niente. La legge
+dice quindi che cosa *deve capitare*, senza dire come produrlo.
+
+Si scrive a parte, e si lega i nomi da sé. Sono quelli della legge, con lo stesso
+tipo: se non lo sono, è un errore.
+
+#+begin_src racket
+(capita mettere-lascia-gli-altri
+  (Π ((scorta Scorta) (altro Nome))
+    (¬ (≡ (quanto scorta altro) 0))))
+#+end_src
+
+*Una situazione che capita troppo poco fa fallire il test.* Un avviso, un agente
+lo ignora. E «almeno una volta» non basta: può essere un caso, e il test è verde
+un giorno e rosso l'altro. La soglia è un caso su venti.
+
+Misurato sul magazzino, 20 prove per riga, con reparti e numeri pescati da 1 a N:
+
+|       N | verde | «i casi non provano la legge» |
+|---------+-------+-------------------------------|
+|       2 |    20 |                             0 |
+|       5 |    19 |                             1 |
+|     100 |     0 |                            20 |
+| 1000000 |     0 |                            20 |
+
+Vicino alla soglia il test oscilla ancora: lì vanno cambiati i casi, non la soglia.
+
+* Il traduttore
+
+Un programma: legge l'intermedio da stdin, e scrive i file dei test. Lo
+sceglie o lo scrive il progetto, una volta. È lui a sapere che in Go
+=metti= è un metodo che modifica la scorta, e che allora il valore di prima
+va letto prima. I nomi li scrive come il linguaggio li vuole: =data= in Haskell e
+=range= in Go sono parole riservate, e =nomi.capitolato= le prova.
+
+Quello per Go tratta ogni operazione come libera di modificare ciò che riceve:
+legge prima ciò che gli serve, e poi non lo usa più. Dove una legge cambia due
+volte la stessa scorta, chiede al progetto come se ne fa una copia; dove ne
+confronta due, quando sono uguali: fra due puntatori l'uguaglianza di Go direbbe se sono lo stesso.
+
+Anche lui può sbagliare. Si prova su una specifica campione, con un
+programma giusto e alcuni sbagliati apposta: se non boccia gli sbagliati,
+non va bene.
+
+* La fornitura
+
+Due file, e nessuno dei due tocca l'altro. Quello generato non ha tipi suoi e
+non conosce il modello: ciò che nella specifica è =Type=, in Go è un parametro.
+
+#+begin_src go
+// Code generated from scorta.capitolato. DO NOT EDIT.
+type Fornito[Scorta any, Nome comparable] interface {
+	Vuota() Scorta
+	Metti(Scorta, Nome, int) Scorta
+	Togli(Scorta, Nome) Scorta
+	Quanto(Scorta, Nome) int
+
+	// i casi
+	CasoScorta() *rapid.Generator[Scorta]
+	CasoNome() *rapid.Generator[Nome]
+	CasoQuantità() *rapid.Generator[int]
+}
+#+end_src
+
+La fornitura è del progetto, e il generatore non la tocca mai. Qui il modello è
+un magazzino che c'era già, fatto di movimenti:
+
+#+begin_src go
+func (nostro) Quanto(m *Magazzino, c Codice) int { return m.Giacenza(c) }
+
+func (nostro) Metti(m *Magazzino, c Codice, q int) *Magazzino {
+	m.Registra(Movimento{Cosa: c, Pezzi: q - m.Giacenza(c)})
+	return m
+}
+#+end_src
+
+*I casi si pescano dal modello.* Se il progetto ha già un modo di costruire un
+magazzino per i suoi test, =CasoScorta= è quello. Non se ne tiene un secondo.
+
+Se la specifica cresce e serve qualcosa di nuovo, il file del progetto non
+compila finché non lo fornisce.
+
+* Chi tocca che cosa
+
+|                | Chi lo scrive                           | L'agente che scrive il codice   |
+|----------------+-----------------------------------------+---------------------------------|
+| specifica      | tu; un agente può proporla              | la legge                        |
+| intermedio     | Capitolato                              | non lo vede                     |
+| traduttore     | il progetto; può scriverlo un altro agente, e tu lo approvi | non lo tocca |
+| test generati  | il traduttore                           | li esegue                       |
+| fornitura      | tu, o l'agente e tu la approvi          | la propone                      |
+| programma      | l'agente                                | è il suo lavoro                 |
+
+La CI rigenera i test dalla specifica e li confronta con quelli del
+repository: se sono diversi, fallisce.
+
+* Che cosa si prende da che cosa
+
+| Da                    | Si prende                                                                        | Si lascia                                   |
+|-----------------------+----------------------------------------------------------------------------------+---------------------------------------------|
+| Pie                   | il =claim= come forma della legge, il =Π= che lega ogni nome                     | la prova                                    |
+| Bottega               | il lettore, il controllo dei tipi, =≡=, =¬=, =Nat=, i messaggi d'errore | le prove, il codice Emacs Lisp che ne esce  |
+| Sinopia               | per *costruire* Capitolato: =sinopia-codec= per il JSON, con la legge di andata e ritorno, e uno script che è un piano | i suoi generatori, che servono solo a un traduttore per Emacs Lisp |
+| =sinopia-law-tally=   | l'idea di contare i casi: da lì vengono le situazioni                            |                                             |
+| QuickCheck, Hedgehog  | l'idea che una copertura mancata sia un fallimento                               |                                             |
+| =protoc=              | un intermedio solo, e i traduttori come programmi a parte                        | il formato binario                          |
+| i framework           | generatori, casi, accorciamento del controesempio, resoconto                     | niente: è il loro mestiere                  |
+| il prototipo =.eld=   | l'esame della specifica con programmi falsi, per dopo                            | la sintassi, il giudice, le domande in JSON |
+
+* Limiti
+
+- *Non falsificata non è vera.* Dipende dai casi, e quelli li fornisce il
+  progetto.
+- *Le situazioni le scrive una persona.* Se ne dimentica una, nessuno lo dice.
+- *La fornitura può mentire.* È lei a dire che cosa vuol dire =quanto= nel
+  modello: è corta apposta, e la rilegge una persona.
+- Una specifica ha un solo programma sotto: niente concorrenza, tempi, o
+  effetti sul mondo.
+- Le funzioni di Bottega che servono sono pensate per i suoi moduli: se
+  cambiano, Capitolato si rompe. Si fissa la revisione.
+
+* Aperto
+
+1. *Che cosa legge chi vede un test cadere.* Oggi il nome della legge e due
+   chiamate. Una frase in italiano accanto alla legge arriverebbe fin lì, e
+   aiuterebbe chi non programma: vedi [[file:../sito/03-dove-sta.org][dove sta]].
+2. *L'esame della specifica.* Un programma giusto, alterato un'operazione alla volta,
+   dice quali leggi mancano: se le leggi restano verdi, c'è un buco.
+3. *Una soglia sola*, un caso su venti, scritta in ogni traduttore. Forse la dice
+   l'intermedio.
+
+* A che punto è
+
+| Pezzo                                             | Dov'è                  |
+|---------------------------------------------------+------------------------|
+| controllo e intermedio                            | =lisp/capitolato.el=   |
+| traduttori: Go, Haskell, Emacs Lisp               | =traduttori/=          |
+| specifica campione, un programma giusto e cinque rotti per linguaggio | =campione/= |
+| la prova di tutto                                 | =tools/prova.sh=       |
+
+Il controllo usa alcune funzioni interne di Bottega, per dire gli errori alla riga
+giusta della specifica: la revisione è fissata nel =flake.lock=.

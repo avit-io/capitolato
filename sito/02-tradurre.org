@@ -1,0 +1,88 @@
+#+title: Tradurre
+#+nav: Tradurre
+
+Capitolato si ferma ai dati. Una specifica controllata diventa JSON, senza
+niente da eseguire, e da lì in poi ognuno usa il suo linguaggio.
+
+#+begin_src sh
+capitolato scorta.capitolato | capitolato-go -package leggi > leggi/scorta.go
+#+end_src
+
+Il passo finale è del progetto, perché solo il progetto sa come scrive i suoi
+test. I tre traduttori del [[https://github.com/avit-io/capitolato/tree/main/traduttori][repository]] si prendono e si cambiano; un quarto si
+scrive in qualunque linguaggio.
+
+* La stessa legge
+
+In Go, con rapid:
+
+#+begin_src go
+if nome == altro {
+	t.Skip("la legge non ne parla")
+}
+…
+prima := f.Quanto(scorta, altro)
+dopo := f.Quanto(f.Metti(scorta, nome, quantità), altro)
+if dopo != prima {
+#+end_src
+
+In Haskell, con Hedgehog:
+
+#+begin_src haskell
+if nome /= altro then pure () else discard
+cover 5 "quanto f scorta altro /= 0" (quanto f scorta altro /= 0)
+quanto f (metti f scorta nome quantità) altro === quanto f scorta altro
+#+end_src
+
+In Emacs Lisp, con [[https://avit-io.github.io/sinopia/][Sinopia]]:
+
+#+begin_src emacs-lisp
+(lambda (scorta nome altro quantità)
+  (or (equal nome altro)
+      (equal (funcall quanto (funcall metti scorta nome quantità) altro)
+             (funcall quanto scorta altro))))
+#+end_src
+
+Non sono tre copie. In Go =metti= può modificare la scorta che riceve, e allora il
+valore di prima si legge prima. Dove una legge la cambia due volte, il traduttore
+per Go chiede al progetto come se ne fa una copia; gli altri due non ne hanno
+bisogno.
+
+* Due file, e nessuno tocca l'altro
+
+*Quello generato* non si apre e non si cambia. Non conosce il modello: ciò che nella
+specifica è =Type=, lì è un parametro.
+
+*Quello del progetto* lega le parole della legge al modello, e dice da dove si
+pescano i casi. Qui il modello è un registro di movimenti, che non ha né =metti= né
+=quanto=:
+
+#+begin_src go
+func (nostro) Quanto(m *Magazzino, c Codice) int { return m.Giacenza(c) }
+
+func (n nostro) Metti(m *Magazzino, c Codice, q int) *Magazzino {
+	return n.Carica(m, c, q-m.Giacenza(c))
+}
+#+end_src
+
+Se la specifica cresce e serve altro, in Go questo file non compila finché non lo
+dà. La CI rigenera l'altro e lo confronta: se è diverso, qualcuno l'ha toccato.
+
+È anche il punto delicato: se qui si dice male che cosa vuol dire =quanto=, è tutto
+verde e non vale niente. Per questo è corto, e lo rilegge una persona.
+
+* Anche un traduttore si prova
+
+Nel repository c'è una specifica [[https://github.com/avit-io/capitolato/tree/main/campione][campione]], e per ogni linguaggio un programma giusto
+e cinque rotti apposta. Un traduttore va bene se lascia passare il primo e nessuno
+degli altri, e se a cadere è la legge che ne parla:
+
+| Il programma rotto                       | La legge che cade            |
+|------------------------------------------+------------------------------|
+| mettere un nome dimentica gli altri      | =mettere-lascia-gli-altri=   |
+| togliere non toglie                      | =tolto-è-zero=               |
+| togliere un nome li toglie tutti         | =togliere-lascia-gli-altri=  |
+| caricare sostituisce, invece di sommare  | =caricare-somma=             |
+| dice sempre che un nome non c'è          | =messo-è-presente=           |
+
+In Go, Haskell ed Emacs Lisp cadono le stesse.

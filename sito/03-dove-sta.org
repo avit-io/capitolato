@@ -1,0 +1,108 @@
+#+title: Dove sta
+#+subtitle: Rispetto a user story, Gherkin, e gli altri modi di dire che cosa si vuole
+#+nav: Dove sta
+
+Capitolato non sostituisce né le user story né Gherkin. Rispondono a domande
+diverse, e conviene vederle sulla stessa cosa: caricare pezzi in magazzino.
+
+* La stessa cosa, detta tre volte
+
+*La storia* dice chi lo vuole, e perché.
+
+#+begin_example
+Come magazziniere
+voglio caricare dei pezzi di un articolo
+così il registro dice quanti ce ne sono davvero.
+#+end_example
+
+*Lo scenario* dice che cosa succede una volta.
+
+#+begin_example
+Scenario: carico delle viti
+  Dato un magazzino vuoto
+  Quando carico 5 viti
+  Allora ci sono 5 viti
+#+end_example
+
+*La legge* dice che cosa succede ogni volta.
+
+#+begin_src racket
+(claim caricare-somma
+  (Π ((scorta Scorta) (nome Nome) (quantità Nat))
+    (≡ (quanto (carica scorta nome quantità) nome)
+       (+ (quanto scorta nome) quantità))))
+#+end_src
+
+Ora un programma sbagliato: caricare *sostituisce* la quantità, invece di
+sommarla. Lo scenario è verde, perché partiva da un magazzino vuoto. La legge
+cade, e il caso che la smentisce si legge come uno scenario:
+
+#+begin_example
+Dato un magazzino con 1 dado
+Quando carico 0 dadi
+Allora ci sono 0 dadi, e doveva essercene 1
+#+end_example
+
+Non è che lo scenario fosse scritto male: chi lo ha scritto non aveva pensato a
+quel caso. *Un controesempio è lo scenario a cui nessuno aveva pensato.*
+
+* Storia, regola, esempio
+
+Chi pratica il BDD conosce già questi piani. Nell'[[https://cucumber.io/blog/example-mapping-introduction][example mapping]] una storia sta in
+cima, sotto ci sono le sue regole, e sotto ogni regola degli esempi. Gherkin ha
+anche una parola per il piano di mezzo, =Rule=: raggruppa gli scenari che la
+illustrano. Ma la regola resta una frase: ciò che si esegue sono gli esempi.
+
+*Capitolato è il piano di mezzo che si esegue.*
+
+|              | Dice                    | La esegue               | Chi la legge                    |
+|--------------+-------------------------+-------------------------+---------------------------------|
+| storia       | chi, che cosa, perché   | nessuno: apre una conversazione | tutti                  |
+| legge        | che cosa vale sempre    | *Capitolato*, su casi pescati | chi sa leggere un tipo    |
+| scenario     | che cosa succede una volta | Gherkin, con i suoi passi | tutti                      |
+| dimostrazione| perché vale sempre      | Bottega, Agda, Lean     | chi conosce il linguaggio       |
+
+* Che cosa cambia rispetto a Gherkin
+
+|                             | Gherkin                                       | Capitolato                                   |
+|-----------------------------+-----------------------------------------------+----------------------------------------------|
+| si scrive                   | un esempio alla volta                         | una regola, per tutti i casi                 |
+| le parole                   | testo libero, legato al codice da una definizione per ogni passo | nomi con un tipo, controllati prima che ci sia codice |
+| un errore di scrittura      | si vede eseguendo                             | si vede leggendo, alla sua riga              |
+| i casi                      | li pensa chi scrive                           | li pesca il framework, dai generatori del progetto |
+| il legame col codice        | le definizioni dei passi                      | un file solo, con ciò che manca segnalato    |
+| chi non programma           | lo legge e lo scrive                          | ha bisogno di qualcuno accanto               |
+
+L'ultima riga è il prezzo, e non è piccolo. Una frase in Gherkin si discute con
+chi il magazzino lo gestisce; una legge no, o non da sola.
+
+* Quando usare che cosa
+
+- *Una regola del dominio che vale sempre*, come saldi, permessi, conteggi, stati:
+  una legge. Scenari per ogni combinazione non bastano mai.
+- *Un percorso che una persona fa*, come registrarsi, pagare, ricevere una mail:
+  uno scenario. È una sequenza con effetti sul mondo, e una legge non la sa dire.
+- *Un caso che conta di per sé*, perché è successo o perché lo chiede una norma: uno
+  scenario, o un test.
+- *Perché lo si fa*: una storia. Nessuna legge lo dice, e un agente che non lo sa
+  sceglie male tutto ciò che la legge lascia libero.
+
+Insieme funzionano così: la storia apre la conversazione, gli esempi fanno
+trovare la regola, la legge la fissa. Quando un controesempio sorprende, si torna
+a parlarne: o il programma è sbagliato, o la regola non era quella.
+
+* E gli altri
+
+- *Le specifiche in markdown per gli agenti*, come quelle di Spec Kit o Kiro, dicono
+  molto di più: scopo, scelte, passi. Ma le interpreta un agente, e niente avverte
+  quando una frase non è rispettata. Una legge sta bene lì accanto, per i punti che
+  devono valere davvero.
+- *Il property-based testing* è ciò che c'è sotto: QuickCheck, Hedgehog, rapid. Lì la
+  proprietà si scrive nel linguaggio del programma, di solito accanto al programma.
+  Qui si scrive prima, fuori, una volta sola, e chi fa il programma non la può
+  cambiare.
+- *TLA+ e Alloy* cercano gli errori in un disegno, prima che ci sia codice, e dicono
+  cose che qui non si possono dire, come che cosa succede fra due processi. Non
+  guardano il programma che poi si scrive.
+- *Bottega, Agda, Lean* dimostrano. La forma della legge è la stessa: se un giorno
+  quel pezzo si scrive in Bottega, il =claim= è già scritto.

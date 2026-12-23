@@ -1,0 +1,20 @@
+; Una legge confronta due valori del modello: il modello deve saper dire quando sono uguali.
+(claim Scorta Type)
+(claim Nome Type)
+(claim togli (→ Scorta Nome Scorta))
+(claim pieno (→ Scorta Bool))
+(claim vuoto (→ Scorta Bool))
+
+(claim togliere-due-volte
+  (Π ((scorta Scorta) (nome Nome))
+    (≡ (togli (togli scorta nome) nome)
+       (togli scorta nome))))
+
+(capita togliere-due-volte
+  (Π ((scorta Scorta) (nome Nome))
+    (≡ (pieno (togli scorta nome)) true)))
+
+(claim pieno-o-vuoto
+  (Π ((scorta Scorta))
+    (→ (¬ (≡ (pieno scorta) (vuoto scorta)))
+       (≡ (pieno scorta) (pieno scorta)))))
