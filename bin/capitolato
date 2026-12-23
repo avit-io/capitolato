@@ -1,0 +1,6 @@
+#!/bin/sh
+# capitolato FILE: la specifica, controllata da Bottega, come JSON.
+# Bottega è un clone accanto a questo, o BOTTEGA=… la sua cartella.
+here="$(cd "$(dirname "$0")/.." && pwd)"
+exec "${EMACS:-emacs}" --batch -Q -L "${BOTTEGA:-$here/../bottega}/lisp" -L "$here/lisp" \
+  -l capitolato -f capitolato-main "$1"
